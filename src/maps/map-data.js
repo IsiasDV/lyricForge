@@ -18,7 +18,7 @@ export const MAP_DATA = {
   'ungaland': {
     model: 'assets/map_ungaland/map/newmap.glb',
     scale: 2,
-    noCollide: ['Body'], // the giant animated Beh (skinned) is visual only
+    noCollide: [], // the giant animated Beh (skinned) is visual only
     spawn: [0, 5.2, 0],
     enemyAreas: [
       { min: [-18.8, 2.3, 3.8], max: [23.2, 8.2, 30.8] },

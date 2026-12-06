@@ -38,7 +38,7 @@ export const GAME_MAPS = [
   makeGameMap('ungaland', 'Ungaland', {
     model: 'assets/map_ungaland/map/newmap.glb',
     scale: 2,
-    noCollide: ['Body'],
+    noCollide: [],
     spawn: [0, 5.2, 0],
     enemyAreas: [
       { min: [-18.8, 2.3, 3.8], max: [23.2, 8.2, 30.8] },
