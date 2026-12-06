@@ -10,7 +10,7 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x11141a);
 
-  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 20000);
   camera.position.set(30, 25, 30);
   camera.lookAt(new THREE.Vector3(0, 0, 0));
 
@@ -44,7 +44,7 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
   const target = new THREE.Vector3(0, 0, 0);
   const spherical = new THREE.Spherical();
   spherical.setFromVector3(camera.position.clone().sub(target));
-  const minDistance = 5, maxDistance = 200;
+  const minDistance = 1, maxDistance = 20000;
 
   function updateCamera() {
     camera.position.setFromSpherical(spherical).add(target);
@@ -62,6 +62,11 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     spherical.setFromVector3(new THREE.Vector3(30, 25, 30));
     updateCamera();
   }
+
+  function setSpeed(s) {
+    cameraSpeed = THREE.MathUtils.clamp(Number(s) || 0, 1, 500);
+  }
+  function getSpeed() { return cameraSpeed; }
 
   // Frame all placed objects: fit the camera to the content bounding box.
   function frameAll() {
@@ -120,8 +125,18 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
   canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // Keyboard shortcuts (active while the 3D viewport is on screen).
+  // WASD = horizontal movement (A/D strafe, W/S forward/back), Q/E = vertical.
+  const keys = Object.create(null);
+  let cameraSpeed = 60; // world units per second (adjustable via setSpeed)
+
   window.addEventListener('keydown', (e) => {
     if (canvasEl.style.display === 'none') return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k === 'w' || k === 'a' || k === 's' || k === 'd' || k === 'q' || k === 'e') {
+      keys[k] = true;
+      e.preventDefault();
+      return;
+    }
     switch (e.key) {
       case '+': case '=': case 'ArrowUp': e.preventDefault(); zoomBy(0.9); break;
       case '-': case '_': case 'ArrowDown': e.preventDefault(); zoomBy(1.1); break;
@@ -131,10 +146,44 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     }
   });
 
+  window.addEventListener('keyup', (e) => {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k in keys) keys[k] = false;
+  });
+
+  // Move the camera target with WASD/QE. Speed scales with zoom distance so
+  // navigation feels consistent whether you're up close or framing a huge map.
+  const _fwd = new THREE.Vector3();
+  const _right = new THREE.Vector3();
+  const _up = new THREE.Vector3(0, 1, 0);
+  function updateMovement(dt) {
+    if (!keys.w && !keys.a && !keys.s && !keys.d && !keys.q && !keys.e) return;
+    camera.getWorldDirection(_fwd);
+    _fwd.y = 0;
+    if (_fwd.lengthSq() < 1e-6) _fwd.set(0, 0, -1); else _fwd.normalize();
+    _right.crossVectors(_fwd, _up).normalize();
+    const step = cameraSpeed * (spherical.radius / 50) * dt;
+    if (keys.w) target.addScaledVector(_fwd, step);
+    if (keys.s) target.addScaledVector(_fwd, -step);
+    if (keys.a) target.addScaledVector(_right, -step);
+    if (keys.d) target.addScaledVector(_right, step);
+    if (keys.q) target.addScaledVector(_up, -step);
+    if (keys.e) target.addScaledVector(_up, step);
+    updateCamera();
+  }
+
   const placed = [];
 
   let animId = null;
-  const animate = () => { renderer.render(scene, camera); animId = requestAnimationFrame(animate); };
+  let lastTime = performance.now();
+  const animate = () => {
+    const now = performance.now();
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    updateMovement(dt);
+    renderer.render(scene, camera);
+    animId = requestAnimationFrame(animate);
+  };
   function start() { if (animId == null) animId = requestAnimationFrame(animate); }
   function stop() { if (animId != null) { cancelAnimationFrame(animId); animId = null; } }
 
@@ -253,5 +302,5 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     scene.clear();
   }
 
-  return { scene, camera, renderer, resize, render, dispose, addObject, clearObjects, resetView, frameAll, zoomBy, placed, start, stop, grid, axes, receiver, loader };
+  return { scene, camera, renderer, resize, render, dispose, addObject, clearObjects, resetView, frameAll, zoomBy, setSpeed, getSpeed, placed, start, stop, grid, axes, receiver, loader };
 }

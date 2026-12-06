@@ -59,10 +59,14 @@
         <option value="dead-behs-arcade">Dead Behs Arcade</option>
       </select>
       <div class="hint">Click palette to select • click canvas to paint • drag to pan • scroll to zoom</div>
-      <div class="hint">3D View: left-drag orbit • right-drag pan • wheel zoom • <b>+</b>/<b>-</b> zoom • <b>R</b>/<b>Esc</b> reset • <b>F</b> frame all</div>
+      <div class="hint">3D View: left-drag orbit • right-drag pan • wheel zoom • <b>+</b>/<b>-</b> zoom • <b>R</b>/<b>Esc</b> reset • <b>F</b> frame all • <b>W/A/S/D</b> move • <b>Q/E</b> up/down • camera speed slider
       <div class="row">
         <button id="btn-download-assets">Download Assets</button>
         <button id="btn-export-map" class="primary">Export Map</button>
+      <div class="row">
+        <input type="range" id="camera-speed" min="1" max="200" step="5" value="60" style="width:100%; margin-left:8px;" />
+        <label for="camera-speed">Camera speed (world units/s)</label>
+      </div>
       </div>
       <div class="status">
         <div>Tile: <b id="status-tile">tiles.floor</b></div>
@@ -351,6 +355,7 @@
           // after display:block layout flushes.
           requestAnimationFrame(() => {
             viewport3d.resize(canvas3.clientWidth || 400, canvas3.clientHeight || 300);
+            viewport3d.setSpeed(parseFloat(document.getElementById('camera-speed').value));
             viewport3d.start();
             viewport3d.render();
           });
@@ -379,6 +384,10 @@
         if (!g) continue;
       }
       document.getElementById('status-zoom').textContent = '3D preview: ' + (viewport3d.placed ? viewport3d.placed.length : 0) + ' obj';
+    });
+
+    document.getElementById('camera-speed').addEventListener('input', () => {
+      if (viewport3d) viewport3d.setSpeed(parseFloat(document.getElementById('camera-speed').value));
     });
 
     document.getElementById('btn-download-assets').addEventListener('click', async () => {
