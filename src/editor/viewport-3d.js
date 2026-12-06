@@ -240,10 +240,8 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     loadGltf(modelUrl).then((gltf) => {
       const model = gltf.scene;
       model.scale.setScalar(scale);
-      const box = new THREE.Box3().setFromObject(model);
-      const center = new THREE.Vector3();
-      box.getCenter(center);
-      model.position.sub(center);
+      // No recentering: map-models must stay at their authored world-space origin
+      // so they align with object positions in game-maps.js.
       if (Array.isArray(obj.at)) {
         model.position.set(obj.at[0] ?? 0, obj.at[1] ?? 0, obj.at[2] ?? 0);
       }

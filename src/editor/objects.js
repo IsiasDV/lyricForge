@@ -30,6 +30,8 @@ export const OBJECT_KINDS = Object.freeze([
 export const OBJECT_MODELS = Object.freeze({
   'lyric-machine': 'assets/general/lyric.glb',
   'shop': 'assets/general/axe.glb',
+  'rapid-fire-shop': 'assets/weapon_rapido/RapidfireGun.glb',
+  'impact-shotgun-shop': 'assets/weapon_impakt/ImpactShotgun.glb',
 });
 
 export const PILLAR_VARIANTS = Object.freeze([
@@ -46,6 +48,8 @@ export function getObjectModel(obj) {
     case 'map-model': return obj.model ?? null;
     case 'lyric-machine': return OBJECT_MODELS['lyric-machine'];
     case 'shop': return OBJECT_MODELS['shop'];
+    case 'rapid-fire-shop': return OBJECT_MODELS['rapid-fire-shop'];
+    case 'impact-shotgun-shop': return OBJECT_MODELS['impact-shotgun-shop'];
     case 'pillar': return PILLAR_VARIANTS[(obj.pillarIndex ?? 0) % PILLAR_VARIANTS.length];
     default: return null;
   }
@@ -76,6 +80,10 @@ export function collectMapObjects(mapDef) {
   machine('behgernog', mapDef?.behgernog);
   machine('lyric-machine', mapDef?.lyricMachine);
   machine('shop', mapDef?.axeShop);
+  // Two more weapon shops (impact shotgun / rapid-fire rifle), matching the game's
+  // MAP_DATA shotgunShop / rapidoShop fields.
+  machine('impact-shotgun-shop', mapDef?.shotgunShop);
+  machine('rapid-fire-shop', mapDef?.rapidoShop);
 
   if (mapDef?.lava) add('lava', mapDef.lava);
   if (mapDef?.pillars) {
@@ -131,6 +139,8 @@ export function objectMeshKind(obj) {
     case 'behgernog':
     case 'lyric-machine':
     case 'shop':
+    case 'rapid-fire-shop':
+    case 'impact-shotgun-shop':
       return 'machine';
     case 'lava': return 'plane';
     case 'pillar': return 'cylinder';

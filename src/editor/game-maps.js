@@ -63,6 +63,10 @@ export const GAME_MAPS = [
     teleporters: { a: [5.8, -1.1, -25.8], b: [26.1, 7.7, 137.6], cost: 50 },
     colorMachine: { at: [38.3, 2.6, 116.2] },
     axeShop: { at: [24.8, -1.1, 60.7], cost: 150 },
+    // Impact-Shawti 445 (impact shotgun) and El Rapido (rapid-fire) shops.
+    // Coordinates from MAP_DATA['choco-rocklate-gladiator-arena'].
+    shotgunShop: { at: [58.5, -1.06, 15] }, // Impakt-Shawti 445, 200 pts
+    rapidoShop: { at: [0.6, 0.77, 91.4] }, // El Rapido, 300 pts
     lyricMachine: { at: [-10.1, 0.8, 92.0], cost: 650 },
     perkMachine: { at: [54.4, -1.06, 2.6] },
     behgernog: { at: [-15.4, -1.06, 2.4] },
@@ -88,6 +92,10 @@ export const GAME_MAPS = [
     perkMachine: { at: [43, 0.72, -8] },
     behgernog: { at: [7, 0.08, -4] },
     teleporters: { a: [51, 0.32, -23], b: [40, -0.93, -50], cost: 50 },
+    // Impact-Shawti 445 (impact shotgun) and El Rapido (rapid-fire) shops.
+    // Coordinates from MAP_DATA['endless-shot'].
+    shotgunShop: { at: [-9, -0.72, -15] }, // Impakt-Shawti 445, 200 pts
+    rapidoShop: { at: [7, 2.29, -33] }, // El Rapido, 300 pts
     pillars: { region: { min: [-15.2, 1.1, -75.8], max: [51.5, 6.1, -56.3] }, count: 14 },
   }),
   makeGameMap('forterresso-de-beh', 'Forterresso de Beh', {
