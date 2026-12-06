@@ -16,7 +16,7 @@ export const MAP_DATA = {
   },
   // Ungaland: set up, waiting for its model/art. Fill enemyAreas and flip ready to true to go live.
   'ungaland': {
-    model: 'assets/map_ungaland/map/map.glb',
+    model: 'assets/map_ungaland/map/newmap.glb',
     scale: 2,
     noCollide: ['Body'], // the giant animated Beh (skinned) is visual only
     spawn: [0, 5.2, 0],
@@ -78,7 +78,7 @@ export const MAP_DATA = {
   // Forterresso de Beh: a lowland loop inside a lava-lake fortress: spawn room -> walled trail (barrier 1) -> clearing and
   // hills -> ramp -> ledge -> bridge (barrier 2) -> south platform complex. The lava (Plane.004) is a hazard, not a floor.
   'forterresso-de-beh': {
-    model: 'assets/map_forterresso-de-beh/map/map.glb',
+    model: 'assets/map_forterresso-de-beh/map/newmap.glb',
     scale: 1,
     noCollide: ['Plane.004', 'Cube.008', 'Cube.009'], // lava (instant death, see `lava`) + far backdrop decor
     lava: { mesh: 'Plane.004' },

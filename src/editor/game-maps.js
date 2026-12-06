@@ -36,7 +36,7 @@ export const GAME_MAPS = [
     enemyAreas: [{ min: [-20.2, -0.7, -30.6], max: [30.0, 12.1, 43.7] }],
   }),
   makeGameMap('ungaland', 'Ungaland', {
-    model: 'assets/map_ungaland/map/map.glb',
+    model: 'assets/map_ungaland/map/newmap.glb',
     scale: 2,
     noCollide: ['Body'],
     spawn: [0, 5.2, 0],
@@ -90,7 +90,7 @@ export const GAME_MAPS = [
     pillars: { region: { min: [-15.2, 1.1, -75.8], max: [51.5, 6.1, -56.3] }, count: 14 },
   }),
   makeGameMap('forterresso-de-beh', 'Forterresso de Beh', {
-    model: 'assets/map_forterresso-de-beh/map/map.glb',
+    model: 'assets/map_forterresso-de-beh/map/newmap.glb',
     scale: 1,
     noCollide: ['Plane.004', 'Cube.008', 'Cube.009'],
     lava: { mesh: 'Plane.004' },
