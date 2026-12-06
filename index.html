@@ -400,12 +400,9 @@
             viewport3d.start();
             viewport3d.render();
           });
-        } else if (viewport3d) {
-        viewport3d.stop();
-        viewport3d.dispose();
-        viewport3d = null;
-      }
+        }
       draw();
+      }
     });
     document.getElementById('btn-grid').addEventListener('click', () => {
       view = toggleEditorGrid(view);
