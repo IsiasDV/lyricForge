@@ -173,6 +173,7 @@
     let viewport3d = null;
     let viewport3dReady = false;
     let viewMode = '2d';
+    const camPanel = document.getElementById('camera-controls');
 
     function resize() {
       const parent = canvas.parentElement;
@@ -433,7 +434,6 @@
     });
 
     // On-screen 3D camera control panel
-    const camPanel = document.getElementById('camera-controls');
     const camReset = document.getElementById('cam-reset');
     const camFrame = document.getElementById('cam-frame');
     const camMoveZ = document.getElementById('cam-move-z');
