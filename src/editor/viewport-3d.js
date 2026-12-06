@@ -330,5 +330,10 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     scene.clear();
   }
 
-  return { scene, camera, renderer, resize, render, dispose, addObject, clearObjects, resetView, frameAll, zoomBy, setSpeed, getSpeed, setNearClip, getNearClip, setFarClip, getFarClip, moveCamera, placed, start, stop, grid, axes, receiver, loader };
+
+  function setGridVisible(v) { if (!grid) return grid.visible; grid.visible = !!v; return grid.visible; }
+  function getGridVisible() { return grid && grid.visible; }
+  function setFloorVisible(v) { if (!ground) return ground.visible; ground.visible = !!v; return ground.visible; }
+  function getFloorVisible() { return ground && ground.visible; }
+  return { scene, camera, renderer, resize, render, dispose, addObject, clearObjects, resetView, frameAll, zoomBy, setSpeed, getSpeed, setNearClip, getNearClip, setFarClip, getFarClip, moveCamera, placed, start, stop, grid, axes, receiver, loader, setGridVisible, getGridVisible, setFloorVisible, getFloorVisible };
 }

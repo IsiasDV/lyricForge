@@ -32,6 +32,7 @@ export const OBJECT_MODELS = Object.freeze({
   'shop': 'assets/general/axe.glb',
   'rapid-fire-shop': 'assets/weapon_rapido/RapidfireGun.glb',
   'impact-shotgun-shop': 'assets/weapon_impakt/ImpactShotgun.glb',
+  'gun-spawn': 'assets/general/Gun.glb',
 });
 
 export const PILLAR_VARIANTS = Object.freeze([
@@ -50,6 +51,8 @@ export function getObjectModel(obj) {
     case 'shop': return OBJECT_MODELS['shop'];
     case 'rapid-fire-shop': return OBJECT_MODELS['rapid-fire-shop'];
     case 'impact-shotgun-shop': return OBJECT_MODELS['impact-shotgun-shop'];
+    case 'gun-spawn': return OBJECT_MODELS['gun-spawn'];
+    case 'ammo-spawn': return obj.model ?? 'assets/general/Bullet.glb';
     case 'pillar': return PILLAR_VARIANTS[(obj.pillarIndex ?? 0) % PILLAR_VARIANTS.length];
     default: return null;
   }
@@ -84,6 +87,10 @@ export function collectMapObjects(mapDef) {
   // MAP_DATA shotgunShop / rapidoShop fields.
   machine('impact-shotgun-shop', mapDef?.shotgunShop);
   machine('rapid-fire-shop', mapDef?.rapidoShop);
+
+  // Weapon/ammo pickup spawns: every pistol (Gun.glb) and ammo (ClipMag/Bullet) spot.
+  for (const p of mapDef?.gunSpawns ?? []) add('gun-spawn', { at: p });
+  for (const p of mapDef?.ammoSpawns ?? []) add('ammo-spawn', { at: p, model: mapDef?.ammoModel ?? 'assets/general/Bullet.glb' });
 
   if (mapDef?.lava) add('lava', mapDef.lava);
   if (mapDef?.pillars) {
@@ -141,6 +148,8 @@ export function objectMeshKind(obj) {
     case 'shop':
     case 'rapid-fire-shop':
     case 'impact-shotgun-shop':
+    case 'gun-spawn':
+    case 'ammo-spawn':
       return 'machine';
     case 'lava': return 'plane';
     case 'pillar': return 'cylinder';

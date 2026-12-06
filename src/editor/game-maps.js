@@ -67,6 +67,18 @@ export const GAME_MAPS = [
     // Coordinates from MAP_DATA['choco-rocklate-gladiator-arena'].
     shotgunShop: { at: [58.5, -1.06, 15] }, // Impakt-Shawti 445, 200 pts
     rapidoShop: { at: [0.6, 0.77, 91.4] }, // El Rapido, 300 pts
+    // Weapon/ammo pickup spawns from the live choco map source.
+    gunSpawns: [
+      [23.5, -1.1, -2.2], [-15.5, -1.1, -31.0], [59.9, -1.1, -15.1], [-17.6, -1.1, 40.6],
+      [-10.2, -0.3, 77.3], [40.1, 1.1, 95.5], [32.2, 8.5, 127.4], [9.4, -1.1, -30.4],
+      [46.4, -1.1, 4.6], [20.6, 4.6, 100.4],
+    ],
+    ammoSpawns: [
+      [15.8, 8.0, 120.2], [18.5, 0.1, 82.1], [2.1, -1.1, 54.1], [-18.7, 0.2, 83.7],
+      [-33.7, -1.1, 31.9], [-10.2, -1.1, 4.4], [32.9, -1.1, -25.1], [4.4, -1.1, -10.4],
+      [-18.6, -1.1, -12.4], [37.6, -1.1, 66.4],
+    ],
+    ammoModel: 'assets/general/Bullet.glb',
     lyricMachine: { at: [-10.1, 0.8, 92.0], cost: 650 },
     perkMachine: { at: [54.4, -1.06, 2.6] },
     behgernog: { at: [-15.4, -1.06, 2.4] },
@@ -96,6 +108,15 @@ export const GAME_MAPS = [
     // Coordinates from MAP_DATA['endless-shot'].
     shotgunShop: { at: [-9, -0.72, -15] }, // Impakt-Shawti 445, 200 pts
     rapidoShop: { at: [7, 2.29, -33] }, // El Rapido, 300 pts
+    // Weapon/ammo pickup spawns from the live endless map source.
+    gunSpawns: [
+      [34.9, 1.1, -11.3], [5.7, 0.2, -10.3], [17.0, 4.5, -72.6], [54, 0.2, 2], [19, 1.6, -33],
+    ],
+    ammoSpawns: [
+      [34.0, 1.2, -1.0], [-3.9, -0.1, -23.2], [-16.4, 2.6, -65.5], [48.8, 2.8, -57.4],
+      [51, 0.3, -19], [-16, 2.7, -26],
+    ],
+    ammoModel: 'assets/map_endless/map/ClipMag.glb',
     pillars: { region: { min: [-15.2, 1.1, -75.8], max: [51.5, 6.1, -56.3] }, count: 14 },
   }),
   makeGameMap('forterresso-de-beh', 'Forterresso de Beh', {

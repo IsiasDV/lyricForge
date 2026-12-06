@@ -12,7 +12,7 @@
     #sidebar { width: 260px; background: #1a1432; border-right: 1px solid #332a5c; padding: 12px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
     #main { flex: 1; position: relative; background: #0e0822; overflow: hidden; }
     canvas#editor { display: block; width: 100%; height: 100%; background: #140b26; }
-    canvas#viewport3d { display: none; width: 100%; height: 100%; background: #11141a; position: relative; }
+    canvas#viewport3d { display: block; width: 100%; height: 100%; background: #11141a; position: relative; }
     h2 { font-size: 14px; color: #b6b0d8; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.06em; }
     .palette { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .tile { aspect-ratio: 1; border: 2px solid transparent; border-radius: 4px; cursor: pointer; transition: border-color 0.1s; }
@@ -53,14 +53,15 @@
       <button onclick="document.getElementById('error-overlay').style.display='none'" style="margin-top:12px; background:#4c4eef; border:none; color:#fff; padding:8px 16px; border-radius:4px; cursor:pointer;">Dismiss</button>
     </div>
     <aside id="sidebar">
-      <h2>Tile Palette</h2>
-      <div class="palette" id="palette"></div>
+      <h2>Map Hierarchy</h2>
+      <div id="hierarchy"></div>
       <h2>Map</h2>
       <div class="row">
         <button id="btn-new" class="primary">New Map</button>
         <button id="btn-fill">Fill</button>
       </div>
       <button id="btn-grid" class="danger">Toggle Grid</button>
+      <button id="btn-floor">Toggle Floor</button>
       <button id="btn-view-3d" class="primary">3D View</button>
       <h2>Game Map Preview</h2>
       <select id="game-map-select" style="background:#2a2452; color:#dcd6f7; border:1px solid #443d82; padding:6px 8px; border-radius:4px; font-size:13px; width:100%;">
@@ -91,7 +92,6 @@
       </div>
     </aside>
     <main id="main">
-      <canvas id="editor"></canvas>
       <canvas id="viewport3d"></canvas>
       <div id="camera-controls">
         <div class="camera-panel">
@@ -161,7 +161,7 @@
     import { gameMapById, gameMapSources, gameMaps, exportGameMapToPreset } from './src/editor/game-maps.js';
     import { createAssetsReceiver } from './src/core/assets.js';
 
-    const canvas = document.getElementById('editor');
+    const canvas = document.getElementById('viewport3d');
     const ctx = canvas.getContext('2d');
 
     const assetsReceiver = createAssetsReceiver();
@@ -199,89 +199,35 @@
     resize();
 
     function draw() {
-      const vw = canvas.width;
-      const vh = canvas.height;
-      const cam = view.camera;
-      const grid = view.grid;
-
-      ctx.clearRect(0, 0, vw, vh);
-
-      ctx.save();
-      ctx.translate(vw / 2, vh / 2);
-      ctx.scale(cam.zoom, cam.zoom);
-      ctx.translate(-cam.x, -cam.y);
-
-      if (grid.visible) {
-        const cs = grid.cellSize * 40;
-        ctx.strokeStyle = '#2a2452';
-        ctx.lineWidth = 1 / cam.zoom;
-        ctx.beginPath();
-        // Visible world bounds: screen center ± half the viewport (in world units).
-        const halfW = vw / (2 * cam.zoom);
-        const halfH = vh / (2 * cam.zoom);
-        const left = cam.x - halfW;
-        const right = cam.x + halfW;
-        const top = cam.y - halfH;
-        const bottom = cam.y + halfH;
-        for (let x = Math.floor(left / cs) * cs; x <= right; x += cs) {
-          ctx.moveTo(x, top); ctx.lineTo(x, bottom);
-        }
-        for (let y = Math.floor(top / cs) * cs; y <= bottom; y += cs) {
-          ctx.moveTo(left, y); ctx.lineTo(right, y);
-        }
-        ctx.stroke();
-      }
-
-      const layer = tileLayer(map, `${map.id}:layer:tile`);
-      if (layer) {
-        ctx.lineWidth = 1 / cam.zoom;
-        ctx.strokeStyle = '#221c44';
-        for (const [key, tileId] of Object.entries(layer.tiles ?? {})) {
-          const [tx, ty] = key.split(',').map(Number);
-          const t = getTile(tileId);
-          if (!t) continue;
-          ctx.fillStyle = t.color;
-          const size = 40;
-          ctx.fillRect(tx * size, ty * size, size, size);
-          ctx.strokeRect(tx * size, ty * size, size, size);
-        }
-      }
-
-      ctx.restore();
-
-      ctx.strokeStyle = '#ffd43b';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(vw / 2 - 12, vh / 2); ctx.lineTo(vw / 2 + 12, vh / 2);
-      ctx.moveTo(vw / 2, vh / 2 - 12); ctx.lineTo(vw / 2, vh / 2 + 12);
-      ctx.stroke();
-
+      if (viewport3d) viewport3d.render();
       updateStatus();
     }
 
     function updateStatus() {
-      document.getElementById('status-tile').textContent = selectedTile;
       document.getElementById('status-grid').textContent = view.grid.visible ? 'on' : 'off';
+      document.getElementById('status-floor').textContent = viewport3d?.getFloorVisible?.() ? 'on' : 'off';
       document.getElementById('status-zoom').textContent = view.camera.zoom.toFixed(2) + '×';
     }
 
-    const paletteEl = document.getElementById('palette');
-    let activeTileEl = null;
-    TILE_PALETTE.forEach((t) => {
-      const el = document.createElement('div');
-      el.className = 'tile';
-      el.style.backgroundColor = t.color;
-      el.title = t.name;
-      el.addEventListener('click', () => {
-        selectedTile = t.id;
-        if (activeTileEl) activeTileEl.classList.remove('active');
-        el.classList.add('active');
-        activeTileEl = el;
-        draw();
-      });
-      paletteEl.appendChild(el);
-      if (t.id === selectedTile) { el.classList.add('active'); activeTileEl = el; }
-    });
+    function buildHierarchy(gmap) {
+      const hierarchy = document.getElementById('hierarchy');
+      const objs = collectMapObjects(gmap);
+      const kinds = objectTypes(gmap);
+      hierarchy.innerHTML = '';
+      const modelName = gmap?.model ? gmap.model : '(none)';
+      hierarchy.innerHTML += `<div class="hierarchy-item"><strong>Map Model:</strong> ${modelName}</div>`;
+      for (const kind of kinds) {
+        const kindObjs = objs.filter(o => o.kind === kind);
+        if (!kindObjs.length) continue;
+        hierarchy.innerHTML += `<div class="hierarchy-header">${kind} (${kindObjs.length})</div>`;
+        for (const o of kindObjs) {
+          const atStr = Array.isArray(o.at) ? ` @ [${o.at.join(', ')}]` : '';
+          const modelUrl = getObjectModel(o);
+          const modelLabel = modelUrl ? modelUrl.split('/').pop() : '';
+          hierarchy.innerHTML += `<div class="hierarchy-item">${kind}${atStr}${modelLabel ? ` (${modelLabel})` : ''}</div>`;
+        }
+      }
+    }
 
     function worldFromScreen(sx, sy) {
       return screenToWorld(view, sx, sy, canvas.width, canvas.height);
@@ -305,42 +251,7 @@
       draw();
     }
 
-    canvas.addEventListener('mousedown', (e) => {
-      const rect = canvas.getBoundingClientRect();
-      const cx = e.clientX - rect.left;
-      const cy = e.clientY - rect.top;
-      if (e.button === 0) { dragging = true; paintAt(cx, cy); }
-      if (e.button === 2) { dragging = true; eraseAt(cx, cy); }
-    });
-    window.addEventListener('mouseup', () => { dragging = false; });
-    canvas.addEventListener('mousemove', (e) => {
-      if (!dragging) return;
-      const rect = canvas.getBoundingClientRect();
-      const cx = e.clientX - rect.left;
-      const cy = e.clientY - rect.top;
-      if (e.buttons === 1) paintAt(cx, cy);
-      if (e.buttons === 2) eraseAt(cx, cy);
-    });
-    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    canvas.addEventListener('mousedown', (e) => { if (e.button === 1) { dragging = 'pan'; } }, { capture: true });
-    window.addEventListener('mousemove', (e) => {
-      if (dragging === 'pan') {
-        view = panEditorView(view, e.movementX, e.movementY);
-        draw();
-      }
-    });
-    window.addEventListener('mouseup', (e) => { if (e.button === 1) dragging = false; });
-
-    canvas.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      const rect = canvas.getBoundingClientRect();
-      const cx = e.clientX - rect.left;
-      const cy = e.clientY - rect.top;
-      const factor = e.deltaY > 0 ? 0.9 : 1.1;
-      view = zoomAtScreen(view, cx, cy, factor, canvas.width, canvas.height);
-      draw();
-    }, { passive: false });
 
     document.getElementById('btn-new').addEventListener('click', () => {
       map = createMap({ id: 'editor', name: 'Editor Map', width: 64, height: 64 });
@@ -359,7 +270,7 @@
       map = fillTiles(map, `${map.id}:layer:tile`, t.x, t.y, from, selectedTile);
       draw();
     });
-    document.getElementById('btn-view-3d').addEventListener('click', async () => {
+    document.getElementById('btn-view-3d').addEventListener('click', async () => { if (!viewport3d) { initViewport3D(); } return;
       viewMode = viewMode === '3d' ? '2d' : '3d';
       const canvas3 = document.getElementById('viewport3d');
       const show3 = viewMode === '3d';
@@ -416,8 +327,14 @@
       }
     });
     document.getElementById('btn-grid').addEventListener('click', () => {
-      view = toggleEditorGrid(view);
-      draw();
+      if (!viewport3d) return;
+      const vis = viewport3d.setGridVisible(!viewport3d.getGridVisible());
+      document.getElementById('status-grid').textContent = vis ? 'on' : 'off';
+    });
+    document.getElementById('btn-floor').addEventListener('click', () => {
+      if (!viewport3d) return;
+      const vis = viewport3d.setFloorVisible(!viewport3d.getFloorVisible());
+      document.getElementById('status-floor').textContent = vis ? 'on' : 'off';
     });
     document.getElementById('game-map-select').addEventListener('change', async () => {
       const sel = document.getElementById('game-map-select');
