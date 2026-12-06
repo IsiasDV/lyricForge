@@ -30,16 +30,17 @@
     .status b { color: #dcd6f7; }
 
     /* 3D viewport camera control overlay */
-    #camera-controls { position: absolute; top: 12px; right: 12px; z-index: 10; display: none; flex-direction: column; gap: 8px; pointer-events: auto; }
-    .camera-panel { background: rgba(26, 20, 50, 0.95); border: 1px solid #443d82; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 180px; backdrop-filter: blur(4px); }
-    .camera-row { display: flex; gap: 4px; }
-    .camera-row.center { justify-content: center; }
+    #camera-controls { position: absolute; bottom: 12px; right: 12px; z-index: 10; display: none; flex-direction: column; gap: 10px; pointer-events: auto; }
+    .camera-panel { background: rgba(26, 20, 50, 0.95); border: 1px solid #443d82; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 10px; min-width: 150px; backdrop-filter: blur(4px); }
+    .cam-slider { display: flex; align-items: center; gap: 6px; }
+    .cam-slider label { font-size: 10px; color: #b6b0d8; min-width: 64px; text-align: right; }
+    .cam-slider input[type="range"] { width: 120px; height: 22px; accent-color: #4c4eef; }
     .camera-btn { background: #2a2452; border: 1px solid #443d82; color: #dcd6f7; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; min-width: 44px; transition: background 0.1s; }
     .camera-btn:hover { background: #3a346c; }
     .camera-btn:active { background: #4c4eef; }
     .camera-btn.primary { background: #4c4eef; border-color: #4c4eef; }
     .camera-btn.primary:hover { background: #5c5eff; }
-    .camera-speed-display { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #b6b0d8; }
+    .camera-speed-display { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #b6b0d8; }
     .camera-speed-display input[type="range"] { flex: 1; accent-color: #4c4eef; }
     .camera-speed-value { min-width: 40px; text-align: right; font-family: monospace; }
   </style>
@@ -73,14 +74,14 @@
         <option value="dead-behs-arcade">Dead Behs Arcade</option>
       </select>
       <div class="hint">Click palette to select • click canvas to paint • drag to pan • scroll to zoom</div>
-      <div class="hint">3D View: left-drag orbit • right-drag pan • wheel zoom • <b>+</b>/<b>-</b> zoom • <b>R</b>/<b>Esc</b> reset • <b>F</b> frame all • <b>W/A/S/D</b> move • <b>Q/E</b> up/down • camera speed slider
+      <div class="hint">3D View: left-drag orbit • right-drag pan • wheel zoom • <b>+</b>/<b>-</b> zoom • <b>R</b>/<b>Esc</b> reset • <b>F</b> frame all • <b>W/A/S/D</b> move • <b>Q/E</b> up/down • camera speed slider</div>
       <div class="row">
         <button id="btn-download-assets">Download Assets</button>
         <button id="btn-export-map" class="primary">Export Map</button>
+      </div>
       <div class="row">
         <input type="range" id="camera-speed" min="1" max="200" step="5" value="60" style="width:100%; margin-left:8px;" />
         <label for="camera-speed">Camera speed (world units/s)</label>
-      </div>
       </div>
       <div class="status">
         <div>Tile: <b id="status-tile">tiles.floor</b></div>
@@ -94,19 +95,19 @@
       <canvas id="viewport3d"></canvas>
       <div id="camera-controls">
         <div class="camera-panel">
-          <div class="camera-row center">
-            <button class="camera-btn" data-cam="q" title="Move down (Q)">▼ Q</button>
-            <button class="camera-btn" data-cam="e" title="Move up (E)">▲ E</button>
+          <div class="cam-slider">
+            <label>Forward / Back</label>
+            <input type="range" id="cam-move-z" min="-1" max="1" step="0.1" value="0" />
           </div>
-          <div class="camera-row center">
-            <button class="camera-btn" data-cam="w" title="Move forward (W)">W ▲</button>
+          <div class="cam-slider">
+            <label>Strafe Left / Right</label>
+            <input type="range" id="cam-move-x" min="-1" max="1" step="0.1" value="0" />
           </div>
-          <div class="camera-row center">
-            <button class="camera-btn" data-cam="a" title="Strafe left (A)">A ◀</button>
-            <button class="camera-btn" data-cam="s" title="Move backward (S)">S ▼</button>
-            <button class="camera-btn" data-cam="d" title="Strafe right (D)">D ▶</button>
+          <div class="cam-slider">
+            <label>Up / Down</label>
+            <input type="range" id="cam-move-y" min="-1" max="1" step="0.1" value="0" />
           </div>
-          <div class="camera-row center">
+          <div style="display:flex; gap:6px;">
             <button class="camera-btn primary" id="cam-reset" title="Reset view (R / Esc)">Reset</button>
             <button class="camera-btn primary" id="cam-frame" title="Frame all (F)">Frame All</button>
           </div>
@@ -436,9 +437,11 @@
 
     // On-screen 3D camera control panel
     const camPanel = document.getElementById('camera-controls');
-    const camButtons = camPanel.querySelectorAll('[data-cam]');
     const camReset = document.getElementById('cam-reset');
     const camFrame = document.getElementById('cam-frame');
+    const camMoveZ = document.getElementById('cam-move-z');
+    const camMoveX = document.getElementById('cam-move-x');
+    const camMoveY = document.getElementById('cam-move-y');
     const camSpeedOverlay = document.getElementById('camera-speed-overlay');
     const camSpeedValue = document.getElementById('camera-speed-value');
 
@@ -450,19 +453,24 @@
       if (camSpeedValue) camSpeedValue.textContent = v;
     }
 
-    camButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (!viewport3d) return;
-        const k = btn.dataset.cam;
-        const step = 1; // moveCamera applies cameraSpeed * 0.5 internally
-        if (k === 'w') viewport3d.moveCamera(0, 0, -1);
-        if (k === 's') viewport3d.moveCamera(0, 0, 1);
-        if (k === 'a') viewport3d.moveCamera(-1, 0, 0);
-        if (k === 'd') viewport3d.moveCamera(1, 0, 0);
-        if (k === 'q') viewport3d.moveCamera(0, -1, 0);
-        if (k === 'e') viewport3d.moveCamera(0, 1, 0);
-      });
-    });
+    // Slider input moves the camera incrementally based on slider position.
+    const moveCamFromSlider = (el, axis) => {
+      if (!viewport3d) return;
+      const v = parseFloat(el.value);
+      if (Math.abs(v) < 0.05) return; // dead zone
+      if (axis === 'z') viewport3d.moveCamera(0, 0, -v); // negative = forward
+      if (axis === 'x') viewport3d.moveCamera(v, 0, 0);   // positive = right
+      if (axis === 'y') viewport3d.moveCamera(0, v, 0);   // positive = up
+    };
+
+    camMoveZ.addEventListener('input', () => moveCamFromSlider(camMoveZ, 'z'));
+    camMoveX.addEventListener('input', () => moveCamFromSlider(camMoveX, 'x'));
+    camMoveY.addEventListener('input', () => moveCamFromSlider(camMoveY, 'y'));
+
+    // Return sliders to center after release.
+    camMoveZ.addEventListener('change', () => { camMoveZ.value = 0; });
+    camMoveX.addEventListener('change', () => { camMoveX.value = 0; });
+    camMoveY.addEventListener('change', () => { camMoveY.value = 0; });
 
     camReset.addEventListener('click', () => { if (viewport3d) viewport3d.resetView(true); });
     camFrame.addEventListener('click', () => { if (viewport3d) viewport3d.frameAll(); });
