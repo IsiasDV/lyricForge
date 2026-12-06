@@ -10,5 +10,9 @@ export const CLIENT_CONFIG = {
   MIN_LOADING_MS: 5000,    // minimum time the loading screen stays up
   BLACK_HOLD_MS: 1200,     // black screen hold before the fade-in
   FADE_IN_MS: 2000,        // fade from black into the map
-  ASSETS_BASE: 'https://riseoflyric.com/', // game asset host root; relative asset paths like 'assets/x.glb' resolve against it
+  // ASSETS_BASE resolves to the same origin as the editor when running from GitHub Pages.
+  // Set to '/' so relative paths like 'assets/map_night/map/map.glb' resolve
+  // against the editor's own host (isiasdv.github.io) instead of riseoflyric.com,
+  // avoiding CORS blocks on model fetches.
+  ASSETS_BASE: '/',
 };
