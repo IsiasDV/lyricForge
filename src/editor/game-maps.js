@@ -1,16 +1,128 @@
 // Game map preview registry for the 3D viewport editor.
+// Self-contained inline map definitions (the full game map files live in the
+// game repo; this editor needs them as data only). Each entry carries the
+// editor tile layers plus the map definition fields, so every map exports
+// to the same canonical .json preset (see /src/format/preset.js).
 
 import { ASSET_TYPES } from '../core/assets.js';
+import { exportMapToPreset } from '../format/preset.js';
+
+// Build a game map entry: inline mapDef + editor layers (id, name, width, height).
+function makeGameMap(id, name, mapDef) {
+  const layers = [
+    { id: `${id}:layer:tile`, name: 'Tiles', type: 'tile', tiles: {} },
+    { id: `${id}:layer:object`, name: 'Objects', type: 'object' },
+  ];
+  return { id, name, width: 128, height: 128, layers, gameDef: mapDef };
+}
 
 export const GAME_MAPS = [
-  { id: 'tutorial', name: 'Tutorial', mapDef: { id: 'tutorial', name: 'Tutorial' } },
-  { id: 'night-of-the-living-void', name: 'Night of the Living Void', mapDef: { id: 'night-of-the-living-void', name: 'Night of the Living Void', model: 'assets/map_night/map/map.glb', scale: 0.75, spawn: [0, 0.5, 0] } },
-  { id: 'ungaland', name: 'Ungaland', mapDef: { id: 'ungaland', name: 'Ungaland', model: 'assets/map_ungaland/map/map.glb', scale: 2, spawn: [0, 0.5, 0] } },
-  { id: 'choco-rocklate-gladiator-arena', name: 'Choco-Rocklate Gladiator Arena', mapDef: { id: 'choco-rocklate-gladiator-arena', name: 'Choco-Rocklate Gladiator Arena', model: 'assets/map_choco/map/map.glb', scale: 0.35, spawn: [0, 0.5, 0] } },
-  { id: 'endless-shot', name: 'Endless Shot', mapDef: { id: 'endless-shot', name: 'Endless Shot', model: 'assets/map_endless/map/map.glb', scale: 0.75, spawn: [0, 0.5, 0] } },
-  { id: 'forterresso-de-beh', name: 'Forterresso de Beh', mapDef: { id: 'forterresso-de-beh', name: 'Forterresso de Beh', model: 'assets/map_forterresso-de-beh/map/map.glb', scale: 1, spawn: [0, 0.5, 0] } },
-  { id: 'fearvelations', name: 'Fearvelations', mapDef: { id: 'fearvelations', name: 'Fearvelations', model: 'assets/map_fearvelations/map/map.glb', scale: 1, spawn: [0, 0.5, 0] } },
-  { id: 'dead-behs-arcade', name: 'Dead Behs Arcade', mapDef: { id: 'dead-behs-arcade', name: 'Dead Behs Arcade', width: 32, height: 32 } },
+  makeGameMap('tutorial', 'Tutorial', {
+    ready: true,
+    spawn: [0, 0.5, 0],
+    barriers: [],
+    behgernog: null,
+    powerupMachine: null,
+    enemyAreas: [],
+  }),
+  makeGameMap('night-of-the-living-void', 'Night of the Living Void', {
+    model: 'assets/map_night/map/map.glb',
+    scale: 0.75,
+    noCollide: [],
+    spawn: [0, 0.5, 0],
+    powerupMachine: { at: [10.3, 0.0, 1.5] },
+    perkMachine: { at: [5.8, 0.0, 1.4] },
+    behgernog: { at: [-15.2, 0.09, 0.4] },
+    enemyAreas: [{ min: [-20.2, -0.7, -30.6], max: [30.0, 12.1, 43.7] }],
+  }),
+  makeGameMap('ungaland', 'Ungaland', {
+    model: 'assets/map_ungaland/map/map.glb',
+    scale: 2,
+    noCollide: ['Body'],
+    spawn: [0, 5.2, 0],
+    enemyAreas: [
+      { min: [-18.8, 2.3, 3.8], max: [23.2, 8.2, 30.8] },
+      { min: [-14.8, 5.0, -13.4], max: [10.8, 14.3, -0.3] },
+    ],
+    teleporter: { at: [21.3, -10.0, 10.6], to: [0.0, 15.1, -2.2] },
+    colorMachine: { at: [0.2, 8.0, -25.4] },
+    powerupMachine: { at: [-4.1, 1.6, 19.4] },
+    perkMachine: { at: [-4.1, 1.6, 23.9] },
+    behgernog: { at: [-12.8, 4.8, 29.8] },
+  }),
+  makeGameMap('choco-rocklate-gladiator-arena', 'Choco-Rocklate Gladiator Arena', {
+    model: 'assets/map_choco/map/map.glb',
+    scale: 0.35,
+    noCollide: [],
+    spawn: [0, -1.0, 0],
+    enemyAreas: [{ min: [-18.6, -1.1, -30.4], max: [57.7, 10.0, 5.5] }],
+    enemyAreasOpen: [{ min: [-22.4, -1.1, -28.6], max: [37.7, 12.2, 130.8] }],
+    barrier: { min: [-2.0, -1.1, 22.7], max: [4.6, 5.9, 24.4], cost: 500 },
+    powerupMachine: { at: [50.5, -1.1, 4.8], cost: 350 },
+    teleporters: { a: [5.8, -1.1, -25.8], b: [26.1, 7.7, 137.6], cost: 50 },
+    colorMachine: { at: [38.3, 2.6, 116.2] },
+    axeShop: { at: [24.8, -1.1, 60.7], cost: 150 },
+    lyricMachine: { at: [-10.1, 0.8, 92.0], cost: 650 },
+    perkMachine: { at: [54.4, -1.06, 2.6] },
+    behgernog: { at: [-15.4, -1.06, 2.4] },
+  }),
+  makeGameMap('endless-shot', 'Endless Shot', {
+    model: 'assets/map_endless/map/map.glb',
+    scale: 0.75,
+    noCollide: ['Sphere'],
+    spawn: [50.1, 0.4, -10.8],
+    barriers: [
+      { min: [23.8, 1.7, -17.4], max: [23.4, 7.6, -5.6], cost: 250 },
+      { min: [8.6, -0.5, -39.7], max: [21.9, 7.5, -38.7], cost: 300 },
+    ],
+    enemyStages: [
+      [{ min: [28, -1, -24], max: [58, 3, 3] }],
+      [{ min: [-16, -1, -38], max: [58, 3, 3] }],
+      [{ min: [-16, -1, -38], max: [58, 3, 3] }, { min: [-33, -2, -80], max: [63, 9, -42] }],
+    ],
+    brokenTeleporter: { at: [50.1, 0.36, -10.8], label: 'CHOCO-ROCKLATE' },
+    powerupMachine: { at: [45, 0.62, -4], cost: 350 },
+    colorMachine: { at: [0, -0.23, -12] },
+    lyricMachine: { at: [20, 0.86, -48], cost: 650 },
+    perkMachine: { at: [43, 0.72, -8] },
+    behgernog: { at: [7, 0.08, -4] },
+    teleporters: { a: [51, 0.32, -23], b: [40, -0.93, -50], cost: 50 },
+    pillars: { region: { min: [-15.2, 1.1, -75.8], max: [51.5, 6.1, -56.3] }, count: 14 },
+  }),
+  makeGameMap('forterresso-de-beh', 'Forterresso de Beh', {
+    model: 'assets/map_forterresso-de-beh/map/map.glb',
+    scale: 1,
+    noCollide: ['Plane.004', 'Cube.008', 'Cube.009'],
+    lava: { mesh: 'Plane.004' },
+    navHops: true,
+    spawn: [-4.9, -3.15, -104.6],
+    barriers: [
+      { min: [-6.6, -3.6, -80.9], max: [-1.0, 3.5, -79.9], cost: 250 },
+      { min: [-6.6, -0.6, -33.5], max: [-0.5, 5.0, -32.5], cost: 300 },
+    ],
+    enemyStages: [
+      [{ min: [-72, -9, -116], max: [45, 15, 45] }],
+      [{ min: [-72, -9, -116], max: [45, 15, 45] }],
+      [{ min: [-72, -9, -116], max: [45, 15, 45] }],
+    ],
+    powerupMachine: { at: [-4, -1.11, -112], cost: 350 },
+    perkMachine: { at: [1, -3.15, -93] },
+    colorMachine: { at: [-7, -3.15, -60] },
+    lyricMachine: { at: [-10, 1.38, 0], cost: 650 },
+    behgernog: { at: [-52, 0.5, -5] },
+    teleporters: { a: [-11, 0.31, -96], b: [-33, 1.92, -7], cost: 50 },
+  }),
+  makeGameMap('fearvelations', 'Fearvelations', {
+    ready: false,
+    model: 'assets/map_fearvelations/map/map.glb',
+    scale: 1,
+    noCollide: [],
+    spawn: [0, 0.5, 0],
+    enemyAreas: [],
+  }),
+  makeGameMap('dead-behs-arcade', 'Dead Behs Arcade', {
+    ready: true,
+  }),
 ];
 
 // Source set the asset receiver downloads for a previewable game map: its 3D
@@ -31,9 +143,17 @@ export function gameMapSources(gmap) {
 
 export function gameMapById(id) {
   const g = GAME_MAPS.find((m) => m.id === id);
-  return g ? g.mapDef : null;
+  return g ? { ...g.gameDef, id: g.id, name: g.name, width: g.width, height: g.height, layers: g.layers } : null;
 }
 
 export function gameMaps() {
   return GAME_MAPS;
 }
+
+// Export a game map to the canonical .json preset format.
+export function exportGameMapToPreset(id) {
+  const gmap = gameMapById(id);
+  if (!gmap) return null;
+  return exportMapToPreset({ id: gmap.id, name: gmap.name, width: 128, height: 128, layers: [] }, gmap);
+}
+

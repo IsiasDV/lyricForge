@@ -7,7 +7,11 @@ export const OBJECT_KINDS = Object.freeze([
   'spawn',
   'barrier',
   'enemy-area',
+  'enemy-area-open',
+  'enemy-stage',
   'teleporter',
+  'teleporter-a',
+  'teleporter-b',
   'broken-teleporter',
   'color-machine',
   'powerup-machine',
@@ -32,8 +36,8 @@ export function collectMapObjects(mapDef) {
   if (mapDef?.barrier) add('barrier', mapDef.barrier);
 
   for (const e of mapDef?.enemyAreas ?? []) add('enemy-area', e);
-  for (const e of mapDef?.enemyAreasOpen ?? []) add('enemy-area', { ...e, open: true });
-  for (const st of mapDef?.enemyStages ?? []) for (const e of st) add('enemy-area', { ...e, stage: st });
+  for (const e of mapDef?.enemyAreasOpen ?? []) add('enemy-area-open', e);
+  for (const st of mapDef?.enemyStages ?? []) for (const e of st) add('enemy-stage', { ...e, stage: st });
 
   const machine = (kind, def) => { if (def) add(kind, def); };
   machine('teleporter', mapDef?.teleporter);
@@ -66,7 +70,11 @@ export function objectMeshKind(obj) {
     case 'spawn': return 'sphere';
     case 'barrier': return 'box';
     case 'enemy-area': return 'box';
+    case 'enemy-area-open': return 'box';
+    case 'enemy-stage': return 'box';
     case 'teleporter':
+    case 'teleporter-a':
+    case 'teleporter-b':
     case 'broken-teleporter':
     case 'color-machine':
     case 'powerup-machine':

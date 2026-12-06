@@ -58,8 +58,10 @@
         <option value="dead-behs-arcade">Dead Behs Arcade</option>
       </select>
       <div class="hint">Click palette to select • click canvas to paint • drag to pan • scroll to zoom</div>
+      <div class="hint">3D View: left-drag orbit • right-drag pan • wheel zoom • <b>+</b>/<b>-</b> zoom • <b>R</b>/<b>Esc</b> reset • <b>F</b> frame all</div>
       <div class="row">
         <button id="btn-download-assets">Download Assets</button>
+        <button id="btn-export-map" class="primary">Export Map</button>
       </div>
       <div class="status">
         <div>Tile: <b id="status-tile">tiles.floor</b></div>
@@ -101,7 +103,7 @@
     import { createGrid, setGridVisible, setGridCellSize } from './src/editor/grid.js';
     import { createEditorView, panEditorView, zoomAtScreen, toggleEditorGrid, setEditorGridCellSize, screenToWorld } from './src/editor/view.js';
     import { collectMapObjects, objectTypes } from './src/editor/objects.js';
-    import { gameMapById, gameMapSources, gameMaps } from './src/editor/game-maps.js';
+    import { gameMapById, gameMapSources, gameMaps, exportGameMapToPreset } from './src/editor/game-maps.js';
     import { createAssetsReceiver } from './src/core/assets.js';
 
     const canvas = document.getElementById('editor');
@@ -401,6 +403,25 @@
         console.warn('ASSETS_LOAD_FAILED', e);
       }
     });
+    document.getElementById('btn-export-map').addEventListener('click', () => {
+      const sel = document.getElementById('game-map-select');
+      const preset = exportGameMapToPreset(sel.value);
+      if (!preset) { alert('Map not found'); return; }
+      const json = JSON.stringify(preset, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${preset.id}.json`;
+      a.textContent = 'Download';
+      a.click();
+      URL.revokeObjectURL(url);
+      // Restore status
+      assetStatus = 'ready';
+      const statusEl = document.getElementById('status-assets');
+      if (statusEl) statusEl.textContent = 'ready';
+    });
+
   </script>
   <!-- Non-module fallback: detects if the editor module failed to load entirely. -->
   <script>

@@ -38,24 +38,55 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
   axes.visible = true;
   scene.add(axes);
 
-  // Orbit controls (basic: left-drag orbit, right-drag pan, wheel zoom)
+  // ---- camera / orbit state ----
   let isOrbiting = false, isPanning = false;
   let lastX = 0, lastY = 0;
   const target = new THREE.Vector3(0, 0, 0);
   const spherical = new THREE.Spherical();
   spherical.setFromVector3(camera.position.clone().sub(target));
   const minDistance = 5, maxDistance = 200;
+
   function updateCamera() {
     camera.position.setFromSpherical(spherical).add(target);
     camera.lookAt(target);
   }
 
+  function zoomBy(factor) {
+    spherical.radius = THREE.MathUtils.clamp(spherical.radius * factor, minDistance, maxDistance);
+    updateCamera();
+  }
+
+  function resetView(clear = true) {
+    if (clear) clearObjects();
+    target.set(0, 0, 0);
+    spherical.setFromVector3(new THREE.Vector3(30, 25, 30));
+    updateCamera();
+  }
+
+  // Frame all placed objects: fit the camera to the content bounding box.
+  function frameAll() {
+    if (placed.length === 0) { resetView(false); return; }
+    const box = new THREE.Box3();
+    for (const g of placed) box.expandByObject(g);
+    if (box.isEmpty()) { resetView(false); return; }
+    const center = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    box.getCenter(center);
+    box.getSize(size);
+    target.copy(center);
+    const radius = Math.max(size.x, size.y, size.z) * 0.75 + 5;
+    spherical.radius = THREE.MathUtils.clamp(radius, minDistance, maxDistance);
+    updateCamera();
+  }
+
+  // ---- input: orbit / pan / zoom ----
   canvasEl.addEventListener('mousedown', (e) => {
     lastX = e.clientX; lastY = e.clientY;
     if (e.button === 0) { isOrbiting = true; canvasEl.style.cursor = 'grabbing'; }
     if (e.button === 2) { isPanning = true; canvasEl.style.cursor = 'grabbing'; }
     e.preventDefault();
   });
+
   window.addEventListener('mousemove', (e) => {
     if (!isOrbiting && !isPanning) return;
     const dx = e.clientX - lastX;
@@ -74,17 +105,31 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
       updateCamera();
     }
   });
+
   window.addEventListener('mouseup', (e) => {
     if (e.button === 0) isOrbiting = false;
     if (e.button === 2) isPanning = false;
     canvasEl.style.cursor = '';
   });
+
   canvasEl.addEventListener('wheel', (e) => {
     e.preventDefault();
-    spherical.radius = THREE.MathUtils.clamp(spherical.radius * (e.deltaY > 0 ? 1.1 : 0.9), minDistance, maxDistance);
-    updateCamera();
+    zoomBy(e.deltaY > 0 ? 1.1 : 0.9);
   }, { passive: false });
+
   canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // Keyboard shortcuts (active while the 3D viewport is on screen).
+  window.addEventListener('keydown', (e) => {
+    if (canvasEl.style.display === 'none') return;
+    switch (e.key) {
+      case '+': case '=': case 'ArrowUp': e.preventDefault(); zoomBy(0.9); break;
+      case '-': case '_': case 'ArrowDown': e.preventDefault(); zoomBy(1.1); break;
+      case 'r': case 'R': case 'Escape': e.preventDefault(); resetView(true); break;
+      case 'f': case 'F': e.preventDefault(); frameAll(); break;
+      default: break;
+    }
+  });
 
   const placed = [];
 
@@ -129,6 +174,7 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
           box.getCenter(center);
           model.position.sub(center);
           group.add(model);
+          frameAll();
         }).catch((e) => {
           console.warn('Failed to load model:', modelUrl, '— showing placeholder', e);
           onErrorCb?.(e);
@@ -140,10 +186,12 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
           );
           placeholder.scale.setScalar(scale);
           group.add(placeholder);
+          frameAll();
         });
       } else {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshStandardMaterial({ color: 0x4c4eef, roughness: 0.8, metalness: 0.4, wireframe: true }));
         group.add(mesh);
+        frameAll();
       }
     } else if (kind === 'box') {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xff6a3a, roughness: 0.8, metalness: 0.4 }));
@@ -177,6 +225,7 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
       group.add(body, orb);
     }
     scene.add(group);
+    frameAll();
     placed.push(group);
     return group;
   }
@@ -204,5 +253,5 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     scene.clear();
   }
 
-  return { scene, camera, renderer, resize, render, dispose, addObject, clearObjects, placed, start, stop, grid, axes, receiver, loader };
+  return { scene, camera, renderer, resize, render, dispose, addObject, clearObjects, resetView, frameAll, zoomBy, placed, start, stop, grid, axes, receiver, loader };
 }

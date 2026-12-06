@@ -181,4 +181,26 @@ console.log('EDITOR_SMOKE_OK');
   // playAudio tolerates empty / unknown asset sets without throwing
   assert.equal(playAudio({}, 'assets/sfx/beh.mp3'), null);
   assert.equal(playAudio({ sounds: {} }, 'assets/sfx/beh.mp3'), null);
+
+// ---- preset export: every map shares the same .json structure ----
+  {
+    const { exportGameMapToPreset, gameMaps } = await import('../src/editor/game-maps.js');
+    const { validatePreset } = await import('../src/format/preset.js');
+
+    for (const gmap of gameMaps()) {
+      const preset = exportGameMapToPreset(gmap.id);
+      assert.ok(preset, `export ${gmap.id}`);
+      assert.equal(preset.id, gmap.id);
+      assert.equal(typeof preset.name, 'string');
+      assert.equal(typeof preset.ready, 'boolean');
+      assert.equal(typeof preset.width, 'number');
+      assert.equal(typeof preset.height, 'number');
+      assert.ok(Array.isArray(preset.layers));
+      assert.ok(Array.isArray(preset.barriers));
+      assert.ok(Array.isArray(preset.enemyAreas));
+      const v = validatePreset(preset);
+      assert.equal(v.valid, true, `preset valid for ${gmap.id}: ${v.errors.join(', ')}`);
+    }
+  }
+
 }
