@@ -6,6 +6,7 @@
 
 import { ASSET_TYPES } from '../core/assets.js';
 import { exportMapToPreset } from '../format/preset.js';
+import { collectMapObjects, getObjectModel } from './objects.js';
 
 // Build a game map entry: inline mapDef + editor layers (id, name, width, height).
 function makeGameMap(id, name, mapDef) {
@@ -138,6 +139,11 @@ export function gameMapSources(gmap) {
   for (const url of mapDef?.assets?.images ?? []) push('images', url);
   for (const url of mapDef?.assets?.models ?? []) push('models', url);
   if (mapDef?.model) push('models', mapDef.model);
+  // Per-object GLB models the editor renders (machines, pillars, shop props).
+  for (const o of collectMapObjects(mapDef)) {
+    const m = getObjectModel(o);
+    if (m) push('models', m);
+  }
   return sources;
 }
 

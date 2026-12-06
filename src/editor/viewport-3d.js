@@ -3,7 +3,7 @@
 
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
-import { objectMeshKind } from './objects.js';
+import { objectMeshKind, getObjectModel } from './objects.js';
 import { resolveAssetUrl } from '../core/assets.js';
 
 export function createEditorViewport3D(canvasEl, deps = {}) {
@@ -235,41 +235,40 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     return new Promise((resolve, reject) => loader.load(url, resolve, undefined, reject));
   }
 
-  function addObject(obj) {
-    const kind = objectMeshKind(obj);
-    if (!kind) return null;
-    const group = new THREE.Group();
-    if (obj?.kind === 'map-model') {
-      const modelUrl = obj.model;
-      const scale = obj.scale ?? 1;
-      if (modelUrl) {
-        loadGltf(modelUrl).then((gltf) => {
-          const model = gltf.scene;
-          model.scale.setScalar(scale);
-          const box = new THREE.Box3().setFromObject(model);
-          const center = new THREE.Vector3();
-          box.getCenter(center);
-          model.position.sub(center);
-          group.add(model);
-          frameAll();
-        }).catch((e) => {
-          console.warn('Failed to load model:', modelUrl, '— showing placeholder', e);
-          onErrorCb?.(e);
-          // Graceful fallback: render a placeholder box so the editor isn't empty
-          // when the external GLB host is unavailable or CORS-blocked.
-          const placeholder = new THREE.Mesh(
-            new THREE.BoxGeometry(10, 10, 10),
-            new THREE.MeshStandardMaterial({ color: 0x4c4eef, roughness: 0.8, metalness: 0.4, wireframe: true })
-          );
-          placeholder.scale.setScalar(scale);
-          group.add(placeholder);
-          frameAll();
-        });
-      } else {
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshStandardMaterial({ color: 0x4c4eef, roughness: 0.8, metalness: 0.4, wireframe: true }));
-        group.add(mesh);
-        frameAll();
+  function loadObjectModel(obj, modelUrl, group) {
+    const scale = obj.scale ?? 1;
+    loadGltf(modelUrl).then((gltf) => {
+      const model = gltf.scene;
+      model.scale.setScalar(scale);
+      const box = new THREE.Box3().setFromObject(model);
+      const center = new THREE.Vector3();
+      box.getCenter(center);
+      model.position.sub(center);
+      if (Array.isArray(obj.at)) {
+        model.position.set(obj.at[0] ?? 0, obj.at[1] ?? 0, obj.at[2] ?? 0);
       }
+      group.add(model);
+      frameAll();
+    }).catch((e) => {
+      console.warn('Failed to load object model: ' + modelUrl + ' — showing placeholder', e);
+      onErrorCb?.(e);
+      const placeholder = new THREE.Mesh(
+        new THREE.BoxGeometry(2, 2, 2),
+        new THREE.MeshStandardMaterial({ color: 0x9c4cff, roughness: 0.8, metalness: 0.4, wireframe: true })
+      );
+      if (Array.isArray(obj.at)) placeholder.position.set(obj.at[0] ?? 0, obj.at[1] ?? 0, obj.at[2] ?? 0);
+      group.add(placeholder);
+      frameAll();
+    });
+  }
+
+  function addObject(obj) {
+    const modelUrl = getObjectModel(obj);
+    const kind = objectMeshKind(obj);
+    if (!modelUrl && !kind) return null; // no-collide / unknown: nothing to draw
+    const group = new THREE.Group();
+    if (modelUrl) {
+      loadObjectModel(obj, modelUrl, group);
     } else if (kind === 'box') {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xff6a3a, roughness: 0.8, metalness: 0.4 }));
       mesh.scale.set((obj.max?.[0] ?? 1) - (obj.min?.[0] ?? 0), (obj.max?.[1] ?? 1) - (obj.min?.[1] ?? 0), (obj.max?.[2] ?? 1) - (obj.min?.[2] ?? 0));
@@ -286,7 +285,8 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
       group.add(mesh);
     } else if (kind === 'cylinder') {
       const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 3, 12), new THREE.MeshStandardMaterial({ color: 0x3aa0ff, roughness: 0.6, metalness: 0.5 }));
-      mesh.position.set(obj.region?.min?.[0] ?? 0, 1, obj.region?.min?.[2] ?? 0);
+      const pos = Array.isArray(obj.at) ? obj.at : (obj.region?.min ?? [0, 1, 0]);
+      mesh.position.set(pos[0] ?? 0, pos[1] ?? 0, pos[2] ?? 0);
       group.add(mesh);
     } else if (kind === 'machine') {
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 1.0), new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.6, metalness: 0.5 }));
@@ -294,12 +294,14 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
       const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.25), new THREE.MeshStandardMaterial({ color: 0xc84cff, roughness: 0.4, metalness: 0.3 }));
       orb.position.y = 1.5;
       group.add(body, orb);
+      if (Array.isArray(obj.at)) group.position.set(obj.at[0] ?? 0, obj.at[1] ?? 0, obj.at[2] ?? 0);
     } else {
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 1.0), new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.6, metalness: 0.5 }));
       body.position.y = 0.8;
       const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.25), new THREE.MeshStandardMaterial({ color: 0xc84cff, roughness: 0.4, metalness: 0.3 }));
       orb.position.y = 1.5;
       group.add(body, orb);
+      if (Array.isArray(obj.at)) group.position.set(obj.at[0] ?? 0, obj.at[1] ?? 0, obj.at[2] ?? 0);
     }
     scene.add(group);
     frameAll();

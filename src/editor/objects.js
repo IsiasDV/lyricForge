@@ -24,6 +24,33 @@ export const OBJECT_KINDS = Object.freeze([
   'no-collide',
 ]);
 
+// Real GLB models used to render certain object kinds instead of placeholder
+// primitives. The editor downloads these via the asset receiver (see
+// gameMapSources in game-maps.js).
+export const OBJECT_MODELS = Object.freeze({
+  'lyric-machine': 'assets/general/lyric.glb',
+  'shop': 'assets/general/axe.glb',
+});
+
+export const PILLAR_VARIANTS = Object.freeze([
+  'assets/map_endless/map/BluePilliar.glb',
+  'assets/map_endless/map/GreenPilliar.glb',
+  'assets/map_endless/map/RedPilliar.glb',
+]);
+
+// GLB model URL for an object, or null when no real model exists (a placeholder
+// primitive is used instead).
+export function getObjectModel(obj) {
+  if (!obj) return null;
+  switch (obj.kind) {
+    case 'map-model': return obj.model ?? null;
+    case 'lyric-machine': return OBJECT_MODELS['lyric-machine'];
+    case 'shop': return OBJECT_MODELS['shop'];
+    case 'pillar': return PILLAR_VARIANTS[(obj.pillarIndex ?? 0) % PILLAR_VARIANTS.length];
+    default: return null;
+  }
+}
+
 export function collectMapObjects(mapDef) {
   const mapId = mapDef?.id ?? 'unknown';
   const out = [];
@@ -51,7 +78,29 @@ export function collectMapObjects(mapDef) {
   machine('shop', mapDef?.axeShop);
 
   if (mapDef?.lava) add('lava', mapDef.lava);
-  if (mapDef?.pillars) add('pillar', mapDef.pillars);
+  if (mapDef?.pillars) {
+    const p = mapDef.pillars;
+    const region = p?.region;
+    const n = Math.max(1, p?.count ?? 1);
+    if (region?.min && region?.max) {
+      const [x0, y0, z0] = region.min;
+      const [x1, , z1] = region.max;
+      const cols = Math.ceil(Math.sqrt(n));
+      const rows = Math.ceil(n / cols);
+      const dx = cols > 1 ? (x1 - x0) / (cols - 1) : 0;
+      const dz = rows > 1 ? (z1 - z0) / (rows - 1) : 0;
+      let idx = 0;
+      for (let r = 0; r < rows && idx < n; r++) {
+        for (let c = 0; c < cols && idx < n; c++) {
+          const at = [x0 + c * dx, y0, z0 + r * dz];
+          add('pillar', { at, pillarIndex: idx, pillarCount: n, region });
+          idx++;
+        }
+      }
+    } else {
+      add('pillar', p);
+    }
+  }
   for (const n of mapDef?.noCollide ?? []) add('no-collide', { name: n });
 
   return out;
