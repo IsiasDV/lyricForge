@@ -107,6 +107,16 @@
             <label>Up / Down</label>
             <input type="range" id="cam-move-y" min="-1" max="1" step="0.1" value="0" />
           </div>
+          <div class="cam-slider">
+            <label>Near Clip</label>
+            <input type="range" id="cam-near" min="0" max="50000" step="0.1" value="0.1" />
+            <span class="camera-speed-value" id="cam-near-value">0.1</span>
+          </div>
+          <div class="cam-slider">
+            <label>Far Clip</label>
+            <input type="range" id="cam-far" min="0" max="50000" step="1" value="20000" />
+            <span class="camera-speed-value" id="cam-far-value">20000</span>
+          </div>
           <div style="display:flex; gap:6px;">
             <button class="camera-btn primary" id="cam-reset" title="Reset view (R / Esc)">Reset</button>
             <button class="camera-btn primary" id="cam-frame" title="Frame all (F)">Frame All</button>
@@ -441,6 +451,10 @@
     const camMoveY = document.getElementById('cam-move-y');
     const camSpeedOverlay = document.getElementById('camera-speed-overlay');
     const camSpeedValue = document.getElementById('camera-speed-value');
+    const camNearOverlay = document.getElementById('cam-near');
+    const camNearValue = document.getElementById('cam-near-value');
+    const camFarOverlay = document.getElementById('cam-far');
+    const camFarValue = document.getElementById('cam-far-value');
 
     function applyCamSpeed(v) {
       if (viewport3d) viewport3d.setSpeed(v);
@@ -475,6 +489,18 @@
     camSpeedOverlay.addEventListener('input', () => {
       const v = parseFloat(camSpeedOverlay.value);
       applyCamSpeed(v);
+    });
+
+    camNearOverlay.addEventListener('input', () => {
+      const v = parseFloat(camNearOverlay.value);
+      camNearValue.textContent = v;
+      if (viewport3d) viewport3d.setNearClip(v);
+    });
+
+    camFarOverlay.addEventListener('input', () => {
+      const v = parseFloat(camFarOverlay.value);
+      camFarValue.textContent = v;
+      if (viewport3d) viewport3d.setFarClip(v);
     });
 
     document.getElementById('btn-download-assets').addEventListener('click', async () => {

@@ -68,6 +68,17 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
   }
   function getSpeed() { return cameraSpeed; }
 
+  function setNearClip(v) {
+    camera.near = Math.max(Number(v) || 0.1, 0.001);
+    camera.updateProjectionMatrix();
+  }
+  function getNearClip() { return camera.near; }
+  function setFarClip(v) {
+    camera.far = Math.max(Number(v) || 20000, camera.near + 1);
+    camera.updateProjectionMatrix();
+  }
+  function getFarClip() { return camera.far; }
+
   // Direct camera target movement used by on-screen GUI buttons.
   const _camFwd = new THREE.Vector3();
   const _camRight = new THREE.Vector3();
@@ -319,5 +330,5 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     scene.clear();
   }
 
-  return { scene, camera, renderer, resize, render, dispose, addObject, clearObjects, resetView, frameAll, zoomBy, setSpeed, getSpeed, moveCamera, placed, start, stop, grid, axes, receiver, loader };
+  return { scene, camera, renderer, resize, render, dispose, addObject, clearObjects, resetView, frameAll, zoomBy, setSpeed, getSpeed, setNearClip, getNearClip, setFarClip, getFarClip, moveCamera, placed, start, stop, grid, axes, receiver, loader };
 }
