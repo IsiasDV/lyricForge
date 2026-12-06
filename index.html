@@ -12,7 +12,7 @@
     #sidebar { width: 260px; background: #1a1432; border-right: 1px solid #332a5c; padding: 12px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
     #main { flex: 1; position: relative; background: #0e0822; overflow: hidden; }
     canvas#editor { display: block; width: 100%; height: 100%; background: #140b26; }
-    canvas#viewport3d { display: none; width: 100%; height: 100%; background: #11141a; }
+    canvas#viewport3d { display: none; width: 100%; height: 100%; background: #11141a; position: relative; }
     h2 { font-size: 14px; color: #b6b0d8; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.06em; }
     .palette { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .tile { aspect-ratio: 1; border: 2px solid transparent; border-radius: 4px; cursor: pointer; transition: border-color 0.1s; }
@@ -28,6 +28,20 @@
     .hint { font-size: 11px; color: #6a649d; margin-top: 4px; }
     .status { margin-top: auto; font-size: 12px; color: #8a84ad; padding-top: 8px; border-top: 1px solid #332a5c; }
     .status b { color: #dcd6f7; }
+
+    /* 3D viewport camera control overlay */
+    #camera-controls { position: absolute; top: 12px; right: 12px; z-index: 10; display: none; flex-direction: column; gap: 8px; pointer-events: auto; }
+    .camera-panel { background: rgba(26, 20, 50, 0.95); border: 1px solid #443d82; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 180px; backdrop-filter: blur(4px); }
+    .camera-row { display: flex; gap: 4px; }
+    .camera-row.center { justify-content: center; }
+    .camera-btn { background: #2a2452; border: 1px solid #443d82; color: #dcd6f7; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; min-width: 44px; transition: background 0.1s; }
+    .camera-btn:hover { background: #3a346c; }
+    .camera-btn:active { background: #4c4eef; }
+    .camera-btn.primary { background: #4c4eef; border-color: #4c4eef; }
+    .camera-btn.primary:hover { background: #5c5eff; }
+    .camera-speed-display { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #b6b0d8; }
+    .camera-speed-display input[type="range"] { flex: 1; accent-color: #4c4eef; }
+    .camera-speed-value { min-width: 40px; text-align: right; font-family: monospace; }
   </style>
 </head>
 <body>
@@ -78,6 +92,31 @@
     <main id="main">
       <canvas id="editor"></canvas>
       <canvas id="viewport3d"></canvas>
+      <div id="camera-controls">
+        <div class="camera-panel">
+          <div class="camera-row center">
+            <button class="camera-btn" data-cam="q" title="Move down (Q)">▼ Q</button>
+            <button class="camera-btn" data-cam="e" title="Move up (E)">▲ E</button>
+          </div>
+          <div class="camera-row center">
+            <button class="camera-btn" data-cam="w" title="Move forward (W)">W ▲</button>
+          </div>
+          <div class="camera-row center">
+            <button class="camera-btn" data-cam="a" title="Strafe left (A)">A ◀</button>
+            <button class="camera-btn" data-cam="s" title="Move backward (S)">S ▼</button>
+            <button class="camera-btn" data-cam="d" title="Strafe right (D)">D ▶</button>
+          </div>
+          <div class="camera-row center">
+            <button class="camera-btn primary" id="cam-reset" title="Reset view (R / Esc)">Reset</button>
+            <button class="camera-btn primary" id="cam-frame" title="Frame all (F)">Frame All</button>
+          </div>
+          <div class="camera-speed-display">
+            <label for="camera-speed-overlay">Speed</label>
+            <input type="range" id="camera-speed-overlay" min="1" max="200" step="5" value="60" />
+            <span class="camera-speed-value" id="camera-speed-value">60</span>
+          </div>
+        </div>
+      </div>
     </main>
   </div>
   <script type="importmap">
@@ -313,6 +352,7 @@
       const canvas3 = document.getElementById('viewport3d');
       const show3 = viewMode === '3d';
       canvas3.style.display = show3 ? 'block' : 'none';
+      camPanel.style.display = show3 ? 'flex' : 'none';
       document.getElementById('editor').style.display = show3 ? 'none' : 'block';
       if (show3) {
         if (!viewport3dReady) {
@@ -359,8 +399,7 @@
             viewport3d.start();
             viewport3d.render();
           });
-        }
-      } else if (viewport3d) {
+        } else if (viewport3d) {
         viewport3d.stop();
         viewport3d.dispose();
         viewport3d = null;
@@ -387,7 +426,50 @@
     });
 
     document.getElementById('camera-speed').addEventListener('input', () => {
-      if (viewport3d) viewport3d.setSpeed(parseFloat(document.getElementById('camera-speed').value));
+      const v = parseFloat(document.getElementById('camera-speed').value);
+      if (viewport3d) viewport3d.setSpeed(v);
+      const ov = document.getElementById('camera-speed-overlay');
+      const ovVal = document.getElementById('camera-speed-value');
+      if (ov) ov.value = v;
+      if (ovVal) ovVal.textContent = v;
+    });
+
+    // On-screen 3D camera control panel
+    const camPanel = document.getElementById('camera-controls');
+    const camButtons = camPanel.querySelectorAll('[data-cam]');
+    const camReset = document.getElementById('cam-reset');
+    const camFrame = document.getElementById('cam-frame');
+    const camSpeedOverlay = document.getElementById('camera-speed-overlay');
+    const camSpeedValue = document.getElementById('camera-speed-value');
+
+    function applyCamSpeed(v) {
+      if (viewport3d) viewport3d.setSpeed(v);
+      const sb = document.getElementById('camera-speed');
+      if (sb) sb.value = v;
+      if (camSpeedOverlay) camSpeedOverlay.value = v;
+      if (camSpeedValue) camSpeedValue.textContent = v;
+    }
+
+    camButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!viewport3d) return;
+        const k = btn.dataset.cam;
+        const step = 1; // moveCamera applies cameraSpeed * 0.5 internally
+        if (k === 'w') viewport3d.moveCamera(0, 0, -1);
+        if (k === 's') viewport3d.moveCamera(0, 0, 1);
+        if (k === 'a') viewport3d.moveCamera(-1, 0, 0);
+        if (k === 'd') viewport3d.moveCamera(1, 0, 0);
+        if (k === 'q') viewport3d.moveCamera(0, -1, 0);
+        if (k === 'e') viewport3d.moveCamera(0, 1, 0);
+      });
+    });
+
+    camReset.addEventListener('click', () => { if (viewport3d) viewport3d.resetView(true); });
+    camFrame.addEventListener('click', () => { if (viewport3d) viewport3d.frameAll(); });
+
+    camSpeedOverlay.addEventListener('input', () => {
+      const v = parseFloat(camSpeedOverlay.value);
+      applyCamSpeed(v);
     });
 
     document.getElementById('btn-download-assets').addEventListener('click', async () => {

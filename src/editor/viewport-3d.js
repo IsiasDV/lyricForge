@@ -68,6 +68,23 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
   }
   function getSpeed() { return cameraSpeed; }
 
+  // Direct camera target movement used by on-screen GUI buttons.
+  const _camFwd = new THREE.Vector3();
+  const _camRight = new THREE.Vector3();
+  const _camUp = new THREE.Vector3(0, 1, 0);
+  function moveCamera(dx, dy, dz) {
+    camera.getWorldDirection(_camFwd);
+    _camFwd.y = 0;
+    if (_camFwd.lengthSq() < 1e-6) _camFwd.set(0, 0, -1);
+    _camFwd.normalize();
+    _camRight.crossVectors(_camFwd, _camUp).normalize();
+    const step = cameraSpeed * 0.5; // fixed world-units per GUI click
+    if (dz !== 0) target.addScaledVector(_camFwd, dz * step);
+    if (dx !== 0) target.addScaledVector(_camRight, dx * step);
+    if (dy !== 0) target.addScaledVector(_camUp, dy * step);
+    updateCamera();
+  }
+
   // Frame all placed objects: fit the camera to the content bounding box.
   function frameAll() {
     if (placed.length === 0) { resetView(false); return; }
@@ -302,5 +319,5 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     scene.clear();
   }
 
-  return { scene, camera, renderer, resize, render, dispose, addObject, clearObjects, resetView, frameAll, zoomBy, setSpeed, getSpeed, placed, start, stop, grid, axes, receiver, loader };
+  return { scene, camera, renderer, resize, render, dispose, addObject, clearObjects, resetView, frameAll, zoomBy, setSpeed, getSpeed, moveCamera, placed, start, stop, grid, axes, receiver, loader };
 }
