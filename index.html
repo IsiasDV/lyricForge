@@ -165,9 +165,6 @@
     const assetsReceiver = createAssetsReceiver();
     let assetStatus = 'idle';
 
-    // Auto-initialize the 3D viewport on page load (no manual toggle needed).
-    initViewport3D();
-
     async function initViewport3D() {
       if (viewport3dReady) return;
       const canvas3 = canvas;
@@ -212,6 +209,10 @@
     let dragging = false;
     let viewport3d = null;
     let viewport3dReady = false;
+
+    // Auto-initialize the 3D viewport on page load (no manual toggle needed).
+    initViewport3D();
+
     let viewMode = '2d';
     const camPanel = document.getElementById('camera-controls');
 
