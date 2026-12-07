@@ -52,11 +52,18 @@ export const GAME_MAPS = [
       { min: [-18.8, 2.3, 3.8], max: [23.2, 8.2, 30.8] },
       { min: [-14.8, 5.0, -13.4], max: [10.8, 14.3, -0.3] },
     ],
+    // Gun spawns — Ungaland has every type of gun; spawns cover both enemy areas.
     gunSpawns: [
-      [0, 5.2, 15], [-10, 5.2, 25], [15, 5.2, 5]
+      [0, 5.2, 15], [-10, 5.2, 25], [15, 5.2, 5],      // near spawn / area 1 edge
+      [-5, 6, 20], [10, 6, 28], [-15, 4, 8],           // inside area 1
+      [0, 7, -5], [5, 6, -10], [-8, 6, -8],            // inside area 2
+      [12, 6, -12], [-12, 7, -2],                      // area 2 edges
     ],
     ammoSpawns: [
-      [5, 5.2, 10], [-5, 5.2, 20], [10, 5.2, -5], [-15, 5.2, -10]
+      [5, 5.2, 10], [-5, 5.2, 20], [10, 5.2, -5], [-15, 5.2, -10],   // near spawn
+      [0, 6, 18], [-10, 5, 22], [15, 5, 3], [20, 5, 25],            // area 1
+      [-3, 6, -8], [5, 5, -12], [-8, 6, -5], [8, 6, -2],            // area 2
+      [-13, 7, -1], [10, 7, -4],                                   // area 2 edges
     ],
     teleporter: { at: [21.3, -10.0, 10.6], to: [0.0, 15.1, -2.2] },
     colorMachine: { at: [0.2, 8.0, -25.4] },
@@ -148,8 +155,11 @@ export const GAME_MAPS = [
       [{ min: [-72, -9, -116], max: [45, 15, 45] }],
       [{ min: [-72, -9, -116], max: [45, 15, 45] }],
     ],
+    // Weapon shops — Impact-Shawti 445 (shotgun) and El Rapido (rapid-fire rifle).
+    shotgunShop: { at: [-8, -3.15, -95], cost: 200 },
+    rapidoShop: { at: [-30, 1.5, -10], cost: 300 },
     powerupMachine: { at: [-4, -1.11, -112], cost: 350 },
-    perkMachine: { at: [1, -3.15, -93] },
+    perkMachine: { at: [1, -3.15, -93], cost: 1000 },
     colorMachine: { at: [-7, -3.15, -60] },
     lyricMachine: { at: [-10, 1.38, 0], cost: 650 },
     behgernog: { at: [-52, 0.5, -5] },
