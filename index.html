@@ -255,9 +255,10 @@
           onTransformModeChange: (mode) => {
             const el = document.getElementById('status-transform-mode');
             if (el) el.textContent = mode;
-        window.viewport3d = viewport3d;
           },
         });
+        // Expose to other module scripts (e.g. Add Object modal) via window.
+        window.viewport3d = viewport3d;
         viewport3dReady = true;
         viewport3d.resize(canvas.clientWidth || 400, canvas.clientHeight || 300);
         viewport3d.setSpeed(parseFloat(document.getElementById('camera-speed').value));
@@ -347,13 +348,14 @@
           const modelUrl = getObjectModel(o);
           const modelLabel = modelUrl ? modelUrl.split('/').pop() : '';
           const idx = objIndexMap ? objIndexMap.get(o) : undefined;
-          const dataAttr = (idx !== undefined) ? ' data-placed-index="' + idx + '"' : '';
           const label = kind + atStr + (modelLabel ? ' (' + modelLabel + ')' : '');
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'hierarchy-item';
           btn.textContent = label;
-          btn.setAttribute('data-placed-index', idx);
+          if (idx !== undefined) {
+            btn.setAttribute('data-placed-index', idx);
+          }
           wrapper.appendChild(btn);
         }
         hierarchy.appendChild(wrapper);
@@ -633,10 +635,17 @@ import { collectMapObjects } from './src/editor/objects.js';
         row.addEventListener('click', () => {
           const sel = document.getElementById('game-map-select');
           const gmap = gameMapById(sel.value);
-          if (!viewport3d || !gmap) return;
-          const g = viewport3d.addObject(o, gmap.scale || 1);
+          const vp = window.viewport3d;
+          if (!vp || !gmap) return;
+          const g = vp.addObject(o, gmap.scale || 1);
           if (g) {
-            buildHierarchy(gmap, new WeakMap());
+            // Build objIndexMap for all placed objects so hierarchy buttons get correct indices.
+            const objIndexMap = new WeakMap();
+            for (let i = 0; i < vp.placed.length; i++) {
+              const obj = vp.placedData[i];
+              objIndexMap.set(obj, i);
+            }
+            buildHierarchy(gmap, objIndexMap);
             addModal.style.display = 'none';
           }
         });
