@@ -11,12 +11,8 @@
     #app { display: flex; height: 100%; width: 100%; }
     #sidebar { width: 260px; background: #1a1432; border-right: 1px solid #332a5c; padding: 12px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
     #main { flex: 1; position: relative; background: #0e0822; overflow: hidden; }
-    canvas#editor { display: block; width: 100%; height: 100%; background: #140b26; }
     canvas#viewport3d { display: block; width: 100%; height: 100%; background: #11141a; position: relative; }
     h2 { font-size: 14px; color: #b6b0d8; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.06em; }
-    .palette { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .tile { aspect-ratio: 1; border: 2px solid transparent; border-radius: 4px; cursor: pointer; transition: border-color 0.1s; }
-    .tile.active { border-color: #ffd43b; }
     button { background: #2a2452; border: 1px solid #443d82; color: #dcd6f7; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 13px; }
     button:hover { background: #3a346c; }
     button.primary { background: #4c4eef; border-color: #4c4eef; }
@@ -163,7 +159,8 @@
     import { createAssetsReceiver } from './src/core/assets.js';
 
     const canvas = document.getElementById('viewport3d');
-    const ctx = canvas.getContext('2d');
+    // Removed: canvas.getContext('2d') — Three.js creates its own WebGL context.
+    // The original code was for the 2D canvas layer, which has been replaced by the 3D viewport.
 
     const assetsReceiver = createAssetsReceiver();
     let assetStatus = 'idle';
