@@ -168,6 +168,38 @@
     const assetsReceiver = createAssetsReceiver();
     let assetStatus = 'idle';
 
+    // Auto-initialize the 3D viewport on page load (no manual toggle needed).
+    initViewport3D();
+
+    async function initViewport3D() {
+      if (viewport3dReady) return;
+      const canvas3 = canvas;
+      try {
+        const mod = await import('./src/editor/viewport-3d.js');
+        viewport3d = mod.createEditorViewport3D(canvas3, {
+          receiver: assetsReceiver,
+          onProgress: (p) => updateAssetStatus(p),
+          onError: (e) => {
+            assetStatus = 'error';
+            const el = document.getElementById('status-assets');
+            if (el) el.textContent = 'error';
+            console.warn('ASSETS_MODEL_ERROR', e);
+          },
+        });
+        viewport3dReady = true;
+        viewport3d.resize(canvas.clientWidth || 400, canvas.clientHeight || 300);
+        viewport3d.setSpeed(parseFloat(document.getElementById('camera-speed').value));
+        viewport3d.start();
+        viewport3d.render();
+      } catch (e) {
+        console.error('3D viewport unavailable:', e);
+        const errMsg = (e?.message ? String(e.message) : '') + (e?.stack ? ' :: ' + String(e.stack).split('\n')[0] : '');
+        const overlay = document.getElementById('error-overlay');
+        const pre = document.getElementById('error-message');
+        if (overlay && pre) { pre.textContent = '3D viewport failed to load Three.js:\\n' + errMsg; overlay.style.display = 'block'; }
+      }
+    }
+
     function updateAssetStatus(frac) {
       const el = document.getElementById('status-assets');
       if (!el) return;
