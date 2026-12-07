@@ -41,6 +41,21 @@
     .hierarchy-scroll::-webkit-scrollbar-thumb { background: #443d82; border-radius: 4px; }
     .hierarchy-scroll::-webkit-scrollbar-thumb:hover { background: #5c54a8; }
 
+    .type-wrapper {
+      margin-bottom: 4px;
+    }
+    .type-header {
+      cursor: pointer;
+      padding-left: 6px;
+      font-weight: bold;
+    }
+    .type-wrapper.expanded .type-header {
+      color: #fff;
+    }
+    .type-wrapper:not(.expanded) > .hierarchy-item {
+      display: none;
+    }
+
     /* 3D viewport camera control overlay */
     #camera-controls { position: absolute; bottom: 12px; right: 12px; z-index: 10; display: none; flex-direction: column; gap: 10px; pointer-events: auto; }
     .camera-panel { background: rgba(26, 20, 50, 0.95); border: 1px solid #443d82; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 10px; min-width: 150px; backdrop-filter: blur(4px); }
@@ -98,6 +113,9 @@
         <button id="btn-transform-translate" class="primary">Translate (X)</button>
         <button id="btn-transform-rotate" class="primary">Rotate (Y)</button>
         <button id="btn-transform-scale" class="primary">Scale (Z)</button>
+      </div>
+      <div class="row">
+        <button id="btn-add-object" class="primary">+ Add Object</button>
       </div>
       <div class="row">
         <input type="range" id="camera-speed" min="1" max="200" step="5" value="60" style="width:100%; margin-left:8px;" />
@@ -229,6 +247,7 @@
           onTransformModeChange: (mode) => {
             const el = document.getElementById('status-transform-mode');
             if (el) el.textContent = mode;
+        window.viewport3d = viewport3d;
           },
         });
         viewport3dReady = true;
@@ -300,19 +319,36 @@
       const kinds = objectTypes(gmap);
       hierarchy.innerHTML = '';
       const modelName = gmap?.model ? gmap.model : '(none)';
-      hierarchy.innerHTML += `<div class="hierarchy-item"><strong>Map Model:</strong> ${modelName}</div>`;
+      hierarchy.innerHTML += '<div class="hierarchy-item"><strong>Map Model:</strong> ' + modelName + '</div>';
       for (const kind of kinds) {
         const kindObjs = objs.filter(o => o.kind === kind);
         if (!kindObjs.length) continue;
-        hierarchy.innerHTML += `<div class=\"hierarchy-header\">${kind} (${kindObjs.length})</div>`;
+        const wrapper = document.createElement('div');
+        wrapper.className = 'type-wrapper expanded';
+        const header = document.createElement('div');
+        header.className = 'type-header';
+        header.textContent = kind + ' (' + kindObjs.length + ')';
+        wrapper.appendChild(header);
         for (const o of kindObjs) {
-          const atStr = Array.isArray(o.at) ? ` @ [${o.at.join(', ')}]` : '';
+          const atStr = Array.isArray(o.at) ? ' @ [' + o.at.join(', ') + ']' : '';
           const modelUrl = getObjectModel(o);
           const modelLabel = modelUrl ? modelUrl.split('/').pop() : '';
           const idx = objIndexMap ? objIndexMap.get(o) : undefined;
-          const dataAttr = (idx !== undefined) ? ` data-placed-index="${idx}"` : '';
-          hierarchy.innerHTML += `<div class=\"hierarchy-item\"${dataAttr}>${kind}${atStr}${modelLabel ? ` (${modelLabel})` : ''}</div>`;
+          const dataAttr = (idx !== undefined) ? ' data-placed-index="' + idx + '"' : '';
+          const label = kind + atStr + (modelLabel ? ' (' + modelLabel + ')' : '');
+          const itemDiv = document.createElement('div');
+          itemDiv.className = 'hierarchy-item';
+          if (dataAttr) itemDiv.setAttribute('data-placed-index', idx);
+          itemDiv.textContent = label;
+          wrapper.appendChild(itemDiv);
         }
+        hierarchy.appendChild(wrapper);
+      }
+      // Expand/collapse each type section
+      for (const wrapper of hierarchy.querySelectorAll('.type-wrapper')) {
+        wrapper.querySelector('.type-header')?.addEventListener('click', () => {
+          wrapper.classList.toggle('expanded');
+        });
       }
       // Clicking a hierarchy item selects the corresponding 3D object.
       if (objIndexMap) {
@@ -524,5 +560,84 @@
       }
     }, 1500);
   </script>
+
+    <!-- Add Object Modal -->
+    <div id="add-object-modal" style="display:none; position:fixed; top:8px; left:8px; right:8px; bottom:8px; z-index:1000; background:#1e1838; border:1px solid #443d82; border-radius:8px; padding:12px; color:#dcd6f7;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div style="font-weight:bold; font-size:16px;">Add Object</div>
+        <button id="close-add-object" style="background:#2a2452; border:1px solid #443d82; color:#dcd6f7; padding:4px 10px; border-radius:4px; cursor:pointer;">Close</button>
+      </div>
+      <input type="text" id="add-object-search" placeholder="Search objects (e.g. gun-spawn, powerup-machine)..." style="width:100%; padding:6px; margin-bottom:8px; background:#2a2452; border:1px solid #443d82; color:#dcd6f7; border-radius:4px;" />
+      <div id="add-object-list" style="max-height:400px; overflow-y:auto; border:1px solid #332a5c; border-radius:4px;"></div>
+    </div>
+
+  <script type="module">
+import { GAME_MAPS, gameMapById } from './src/editor/game-maps.js';
+import { collectMapObjects } from './src/editor/objects.js';
+
+  // ---- Add Object modal: list every unique object across all built-in maps ----
+    const btnAddObject = document.getElementById('btn-add-object');
+    const addModal = document.getElementById('add-object-modal');
+    const addList = document.getElementById('add-object-list');
+    const addSearch = document.getElementById('add-object-search');
+    const addClose = document.getElementById('close-add-object');
+
+    function collectAllMapObjects() {
+      const all = [];
+      for (const gmap of GAME_MAPS) {
+        if (!gmap || !gmap.gameDef) continue;
+        const objs = collectMapObjects(gmap.gameDef);
+        for (const o of objs) {
+          all.push(Object.assign({}, o, { _mapName: gmap.name }));
+        }
+      }
+      const seen = new Map();
+      for (const o of all) {
+        const sig = JSON.stringify({ kind: o.kind, at: o.at, min: o.min, max: o.max, model: o.model });
+        if (!seen.has(sig)) seen.set(sig, o);
+      }
+      return Array.from(seen.values()).sort((a, b) => (a.kind || '').localeCompare(b.kind || ''));
+    }
+
+    function refreshObjectList() {
+      const q = (addSearch.value || '').toLowerCase();
+      addList.innerHTML = '';
+      const objs = collectAllMapObjects();
+      for (const o of objs) {
+        const name = o._mapName || 'unknown';
+        let label = o.kind;
+        if (o.at) label += ' @[' + o.at.join(', ') + ']';
+        label += ' [' + name + ']';
+        if (label.toLowerCase().indexOf(q) < 0) continue;
+        const row = document.createElement('div');
+        row.className = 'hierarchy-item';
+        row.textContent = label;
+        row.style.cursor = 'pointer';
+        row.style.padding = '4px 8px';
+        row.style.borderBottom = '1px solid #332a5c';
+        row.addEventListener('click', () => {
+          const sel = document.getElementById('game-map-select');
+          const gmap = gameMapById(sel.value);
+          if (!viewport3d || !gmap) return;
+          const g = viewport3d.addObject(o, gmap.scale || 1);
+          if (g) {
+            buildHierarchy(gmap, new WeakMap());
+            addModal.style.display = 'none';
+          }
+        });
+        addList.appendChild(row);
+      }
+    }
+
+    if (btnAddObject) {
+      btnAddObject.addEventListener('click', () => {
+        addModal.style.display = 'block';
+        refreshObjectList();
+      });
+    }
+    if (addClose) addClose.addEventListener('click', () => { addModal.style.display = 'none'; });
+    if (addSearch) addSearch.addEventListener('input', refreshObjectList);
+  </script>
+
 </body>
 </html>
