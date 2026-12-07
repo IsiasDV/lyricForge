@@ -472,28 +472,99 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     if (selectionHelper) { scene.remove(selectionHelper); selectionHelper = null; }
   }
 
-  function createArrow(dir, color, length) {
-    const arrow = new THREE.ArrowHelper(dir, new THREE.Vector3(0, 0, 0), length, color);
+  // Blender-style gizmo: much bigger handles, mode-dependent shape
+  const GIZMO_LENGTH = 5;
+
+  function createArrow(dir, color, length, headLength, headWidth) {
+    const arrow = new THREE.ArrowHelper(dir, new THREE.Vector3(0, 0, 0), length, color, headLength, headWidth);
     return arrow;
+  }
+
+  // Ring in the plane perpendicular to the given axis (for rotation gizmo)
+  function createRing(axis, color, radius) {
+    const geometry = new THREE.RingGeometry(radius * 0.90, radius, 64);
+    const material = new THREE.MeshBasicMaterial({
+      color: color,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.85
+    });
+    const ring = new THREE.Mesh(geometry, material);
+    ring.userData.axis = axis;
+    if (axis === 'x') {
+      ring.rotation.y = Math.PI / 2;   // ring in YZ plane
+    } else if (axis === 'y') {
+      ring.rotation.x = Math.PI / 2;   // ring in XZ plane
+    }
+    // 'z' axis: ring lies in XY plane by default
+    return ring;
+  }
+
+  // Box at the end of an axis (for scale gizmo)
+  function createScaleBox(axis, color, length, size) {
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(size, size, size),
+      new THREE.MeshBasicMaterial({ color: color })
+    );
+    if (axis === 'x') box.position.set(length, 0, 0);
+    else if (axis === 'y') box.position.set(0, length, 0);
+    else if (axis === 'z') box.position.set(0, 0, length);
+    box.userData.axis = axis;
+    return box;
   }
 
   function createTransformGizmo() {
     if (gizmo) removeTransformGizmo();
-    const length = 2;
+    const length = GIZMO_LENGTH;
     const gizmoGroup = new THREE.Group();
-    const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3 });
-    const lineX = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(length,0,0)]), lineMat);
-    const arrowX = createArrow(new THREE.Vector3(1,0,0), 0xff0000, length);
-    const lineY = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,length,0)]), lineMat);
-    const arrowY = createArrow(new THREE.Vector3(0,1,0), 0x00ff00, length);
-    const lineZ = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,length)]), lineMat);
-    const arrowZ = createArrow(new THREE.Vector3(0,0,1), 0x0000ff, length);
-    lineX.userData.axis = 'x'; arrowX.userData.axis = 'x';
-    lineY.userData.axis = 'y'; arrowY.userData.axis = 'y';
-    lineZ.userData.axis = 'z'; arrowZ.userData.axis = 'z';
-    gizmoGroup.add(lineX, arrowX, lineY, arrowY, lineZ, arrowZ);
+    const axisColors = { x: 0xff0000, y: 0x00ff00, z: 0x0000ff };
+
+    if (transformMode === 'translate') {
+      // Arrows along each axis
+      const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3 });
+      const headLength = length * 0.25;
+      const headWidth = length * 0.14;
+      const axes = [
+        { dir: new THREE.Vector3(1, 0, 0), color: axisColors.x, axis: 'x' },
+        { dir: new THREE.Vector3(0, 1, 0), color: axisColors.y, axis: 'y' },
+        { dir: new THREE.Vector3(0, 0, 1), color: axisColors.z, axis: 'z' },
+      ];
+      for (const { dir, color, axis } of axes) {
+        const end = new THREE.Vector3(dir.x * length, dir.y * length, dir.z * length);
+        const line = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), end]),
+          lineMat
+        );
+        const arrow = createArrow(dir, color, length, headLength, headWidth);
+        line.userData.axis = axis;
+        arrow.userData.axis = axis;
+        gizmoGroup.add(line, arrow);
+      }
+    } else if (transformMode === 'rotate') {
+      // Rings around each axis
+      const axes = [
+        { axis: 'x', color: axisColors.x },
+        { axis: 'y', color: axisColors.y },
+        { axis: 'z', color: axisColors.z },
+      ];
+      for (const { axis, color } of axes) {
+        gizmoGroup.add(createRing(axis, color, length));
+      }
+    } else if (transformMode === 'scale') {
+      // Boxes at each axis end
+      const boxSize = length * 0.16;
+      const axes = [
+        { axis: 'x', color: axisColors.x },
+        { axis: 'y', color: axisColors.y },
+        { axis: 'z', color: axisColors.z },
+      ];
+      for (const { axis, color } of axes) {
+        gizmoGroup.add(createScaleBox(axis, color, length, boxSize));
+      }
+    }
+
     scene.add(gizmoGroup);
-    gizmo = { group: gizmoGroup, length, lineX, arrowX, lineY, arrowY, lineZ, arrowZ };
+    gizmo = { group: gizmoGroup, length };
   }
 
   function updateTransformGizmo() {
@@ -537,7 +608,14 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
   function getSelectedObject() { return selectedIndex >= 0 ? placed[selectedIndex] : null; }
   function getSelectedData() { return selectedIndex >= 0 ? placedData[selectedIndex] : null; }
   function getSelectedIndex() { return selectedIndex; }
-  function setTransformMode(mode) { transformMode = mode; onTransformModeCb?.(mode); }
+  function setTransformMode(mode) {
+    transformMode = mode;
+    if (gizmo && selectedIndex >= 0) {
+      createTransformGizmo();
+      updateTransformGizmo();
+    }
+    onTransformModeCb?.(mode);
+  }
 
   function translateSelected(axis, delta) {
     if (selectedIndex < 0) return;
