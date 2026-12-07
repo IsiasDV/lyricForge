@@ -185,6 +185,9 @@
         viewport3d.setSpeed(parseFloat(document.getElementById('camera-speed').value));
         viewport3d.start();
         viewport3d.render();
+        // Load the currently selected game map's objects and build the hierarchy panel.
+        const sel = document.getElementById('game-map-select');
+        if (sel) sel.dispatchEvent(new Event('change'));
       } catch (e) {
         console.error('3D viewport unavailable:', e);
         const errMsg = (e?.message ? String(e.message) : '') + (e?.stack ? ' :: ' + String(e.stack).split('\n')[0] : '');
@@ -328,6 +331,7 @@
         if (!g) continue;
       }
       document.getElementById('status-zoom').textContent = '3D preview: ' + (viewport3d.placed ? viewport3d.placed.length : 0) + ' obj';
+      buildHierarchy(gmap);
     });
 
     document.getElementById('camera-speed').addEventListener('input', () => {
