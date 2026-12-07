@@ -270,35 +270,35 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     if (modelUrl) {
       loadObjectModel(obj, modelUrl, group);
     } else if (kind === 'box') {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xff6a3a, roughness: 0.8, metalness: 0.4 }));
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xff6a3a, roughness: 0.8, metalness: 0.4, transparent: true, opacity: 0.4 }));
       mesh.scale.set((obj.max?.[0] ?? 1) - (obj.min?.[0] ?? 0), (obj.max?.[1] ?? 1) - (obj.min?.[1] ?? 0), (obj.max?.[2] ?? 1) - (obj.min?.[2] ?? 0));
       mesh.position.set((obj.min?.[0] ?? 0) + (obj.max?.[0] ?? 1) / 2, (obj.min?.[1] ?? 0) + (obj.max?.[1] ?? 1) / 2, (obj.min?.[2] ?? 0) + (obj.max?.[2] ?? 1) / 2);
       group.add(mesh);
     } else if (kind === 'sphere') {
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.35, 24, 16), new THREE.MeshStandardMaterial({ color: 0x4c9ef7, roughness: 0.6, metalness: 0.4 }));
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.35, 24, 16), new THREE.MeshStandardMaterial({ color: 0x4c9ef7, roughness: 0.6, metalness: 0.4, transparent: true, opacity: 0.4 }));
       mesh.position.set(obj.at?.[0] ?? 0, obj.at?.[1] ?? 0.5, obj.at?.[2] ?? 0);
       group.add(mesh);
     } else if (kind === 'plane') {
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshStandardMaterial({ color: 0x7a2c2c, roughness: 0.9, metalness: 0.1 }));
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshStandardMaterial({ color: 0x7a2c2c, roughness: 0.9, metalness: 0.1, transparent: true, opacity: 0.4 }));
       mesh.rotation.x = -Math.PI / 2;
       mesh.position.set(obj.at?.[0] ?? 0, obj.at?.[1] ?? 0, obj.at?.[2] ?? 0);
       group.add(mesh);
     } else if (kind === 'cylinder') {
-      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 3, 12), new THREE.MeshStandardMaterial({ color: 0x3aa0ff, roughness: 0.6, metalness: 0.5 }));
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 3, 12), new THREE.MeshStandardMaterial({ color: 0x3aa0ff, roughness: 0.6, metalness: 0.5, transparent: true, opacity: 0.4 }));
       const pos = Array.isArray(obj.at) ? obj.at : (obj.region?.min ?? [0, 1, 0]);
       mesh.position.set(pos[0] ?? 0, pos[1] ?? 0, pos[2] ?? 0);
       group.add(mesh);
     } else if (kind === 'machine') {
-      const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 1.0), new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.6, metalness: 0.5 }));
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 1.0), new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.6, metalness: 0.5, transparent: true, opacity: 0.4 }));
       body.position.y = 0.8;
-      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.25), new THREE.MeshStandardMaterial({ color: 0xc84cff, roughness: 0.4, metalness: 0.3 }));
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.25), new THREE.MeshStandardMaterial({ color: 0xc84cff, roughness: 0.4, metalness: 0.3, transparent: true, opacity: 0.4 }));
       orb.position.y = 1.5;
       group.add(body, orb);
       if (Array.isArray(obj.at)) group.position.set(obj.at[0] ?? 0, obj.at[1] ?? 0, obj.at[2] ?? 0);
     } else {
-      const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 1.0), new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.6, metalness: 0.5 }));
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 1.0), new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.6, metalness: 0.5, transparent: true, opacity: 0.4 }));
       body.position.y = 0.8;
-      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.25), new THREE.MeshStandardMaterial({ color: 0xc84cff, roughness: 0.4, metalness: 0.3 }));
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.25), new THREE.MeshStandardMaterial({ color: 0xc84cff, roughness: 0.4, metalness: 0.3, transparent: true, opacity: 0.4 }));
       orb.position.y = 1.5;
       group.add(body, orb);
       if (Array.isArray(obj.at)) group.position.set(obj.at[0] ?? 0, obj.at[1] ?? 0, obj.at[2] ?? 0);
