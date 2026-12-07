@@ -51,8 +51,8 @@ export function getObjectModel(obj) {
     case 'shop': return OBJECT_MODELS['shop'];
     case 'rapid-fire-shop': return OBJECT_MODELS['rapid-fire-shop'];
     case 'impact-shotgun-shop': return OBJECT_MODELS['impact-shotgun-shop'];
-    case 'gun-spawn': return OBJECT_MODELS['gun-spawn'];
-    case 'ammo-spawn': return obj.model ?? 'assets/general/Bullet.glb';
+    case 'gun-spawn': return null; // translucent placeholder only
+    case 'ammo-spawn': return null; // translucent placeholder only
     case 'pillar': return PILLAR_VARIANTS[(obj.pillarIndex ?? 0) % PILLAR_VARIANTS.length];
     default: return null;
   }
@@ -148,9 +148,9 @@ export function objectMeshKind(obj) {
     case 'shop':
     case 'rapid-fire-shop':
     case 'impact-shotgun-shop':
-    case 'gun-spawn':
-    case 'ammo-spawn':
       return 'machine';
+    case 'gun-spawn': return 'gun-spawn';
+    case 'ammo-spawn': return 'ammo-spawn';
     case 'lava': return 'plane';
     case 'pillar': return 'cylinder';
     case 'no-collide': return null;

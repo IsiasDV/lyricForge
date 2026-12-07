@@ -298,6 +298,14 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
       orb.position.y = 1.5;
       group.add(body, orb);
       if (Array.isArray(obj.at)) group.position.set(obj.at[0] ?? 0, obj.at[1] ?? 0, obj.at[2] ?? 0);
+    } else if (kind === 'gun-spawn') {
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), new THREE.MeshStandardMaterial({ color: 0xffd700, roughness: 0.4, metalness: 0.3, transparent: true, opacity: 0.5 }));
+      if (Array.isArray(obj.at)) mesh.position.set(obj.at[0] ?? 0, obj.at[1] ?? 0.5, obj.at[2] ?? 0);
+      group.add(mesh);
+    } else if (kind === 'ammo-spawn') {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshStandardMaterial({ color: 0xd4d43a, roughness: 0.4, metalness: 0.3, transparent: true, opacity: 0.5 }));
+      if (Array.isArray(obj.at)) mesh.position.set(obj.at[0] ?? 0, obj.at[1] ?? 0.5, obj.at[2] ?? 0);
+      group.add(mesh);
     } else {
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 1.0), new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.6, metalness: 0.5, transparent: true, opacity: 0.4 }));
       body.position.y = 0.8;
