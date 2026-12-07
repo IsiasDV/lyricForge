@@ -378,6 +378,8 @@
         });
       }
     }
+    // Expose to other module scripts (e.g. Add Object modal).
+    window.buildHierarchy = buildHierarchy;
 
     function worldFromScreen(sx, sy) {
       return screenToWorld(view, sx, sy, canvas.width, canvas.height);
@@ -645,7 +647,7 @@ import { collectMapObjects } from './src/editor/objects.js';
               const obj = vp.placedData[i];
               objIndexMap.set(obj, i);
             }
-            buildHierarchy(gmap, objIndexMap);
+            window.buildHierarchy(gmap, objIndexMap);
             addModal.style.display = 'none';
           }
         });
