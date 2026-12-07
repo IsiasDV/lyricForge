@@ -86,17 +86,24 @@
         <option value="fearvelations">Fearvelations</option>
         <option value="dead-behs-arcade">Dead Behs Arcade</option>
       </select>
-      <div class="hint">Click palette to select • click canvas to paint • drag to pan • scroll to zoom</div>
+      <div class="hint">Click palette to select • click canvas to paint • drag to pan • scroll to zoom • <b>Select / Deselect</b> (S key or button) • Transform Gizmo: <b>Translate (1)</b>, <b>Rotate (2)</b>, <b>Scale (3)</b></div>
       <div class="hint">3D View: left-drag orbit • right-drag pan • wheel zoom • <b>+</b>/<b>-</b> zoom • <b>R</b>/<b>Esc</b> reset • <b>F</b> frame all • <b>W/A/S/D</b> move • <b>Q/E</b> up/down • camera speed slider</div>
       <div class="row">
         <button id="btn-download-assets">Download Assets</button>
         <button id="btn-export-map" class="primary">Export Map</button>
       </div>
       <div class="row">
+        <button id="btn-transform-translate" class="primary">Translate (X)</button>
+        <button id="btn-transform-rotate" class="primary">Rotate (Y)</button>
+        <button id="btn-transform-scale" class="primary">Scale (Z)</button>
+      </div>
+      <div class="row">
         <input type="range" id="camera-speed" min="1" max="200" step="5" value="60" style="width:100%; margin-left:8px;" />
         <label for="camera-speed">Camera speed (world units/s)</label>
       </div>
       <div class="status">
+        <div>Selected: <b id="status-selected">none</b></div>
+        <div>Mode: <b id="status-transform-mode">translate</b></div>
         <div>Tile: <b id="status-tile">tiles.floor</b></div>
         <div>Grid: <b id="status-grid">on</b></div>
         <div>Floor: <b id="status-floor">on</b></div>
@@ -151,6 +158,17 @@
   }
   </script>
   <script type="module">
+    // Transform mode buttons
+    document.getElementById('btn-transform-translate').addEventListener('click', () => {
+      if (viewport3d) { viewport3d.setTransformMode('translate'); document.getElementById('status-transform-mode').textContent = 'Mode: Translate'; }
+    });
+    document.getElementById('btn-transform-rotate').addEventListener('click', () => {
+      if (viewport3d) { viewport3d.setTransformMode('rotate'); document.getElementById('status-transform-mode').textContent = 'Mode: Rotate'; }
+    });
+    document.getElementById('btn-transform-scale').addEventListener('click', () => {
+      if (viewport3d) { viewport3d.setTransformMode('scale'); document.getElementById('status-transform-mode').textContent = 'Mode: Scale'; }
+    });
+
     // Global error reporter — shows a visible overlay if anything fails at runtime.
     const showError = (msg) => {
       const overlay = document.getElementById('error-overlay');
@@ -194,6 +212,21 @@
             const el = document.getElementById('status-assets');
             if (el) el.textContent = 'error';
             console.warn('ASSETS_MODEL_ERROR', e);
+          },
+          onSelectionChange: (idx) => {
+            const el = document.getElementById('status-selected');
+            if (!el) return;
+            if (idx === null || idx === undefined || idx < 0) {
+              el.textContent = 'none';
+            } else if (viewport3d) {
+              const data = viewport3d.getSelectedData?.();
+              const objName = data ? (data.name || data.id || JSON.stringify(data).slice(0, 40)) : '?';
+              el.textContent = objName;
+            }
+          },
+          onTransformModeChange: (mode) => {
+            const el = document.getElementById('status-transform-mode');
+            if (el) el.textContent = mode;
           },
         });
         viewport3dReady = true;
@@ -259,7 +292,7 @@
       document.getElementById('status-zoom').textContent = view.camera.zoom.toFixed(2) + '×';
     }
 
-    function buildHierarchy(gmap) {
+    function buildHierarchy(gmap, objIndexMap) {
       const hierarchy = document.getElementById('hierarchy');
       const objs = collectMapObjects(gmap);
       const kinds = objectTypes(gmap);
@@ -269,12 +302,24 @@
       for (const kind of kinds) {
         const kindObjs = objs.filter(o => o.kind === kind);
         if (!kindObjs.length) continue;
-        hierarchy.innerHTML += `<div class="hierarchy-header">${kind} (${kindObjs.length})</div>`;
+        hierarchy.innerHTML += `<div class=\"hierarchy-header\">${kind} (${kindObjs.length})</div>`;
         for (const o of kindObjs) {
           const atStr = Array.isArray(o.at) ? ` @ [${o.at.join(', ')}]` : '';
           const modelUrl = getObjectModel(o);
           const modelLabel = modelUrl ? modelUrl.split('/').pop() : '';
-          hierarchy.innerHTML += `<div class="hierarchy-item">${kind}${atStr}${modelLabel ? ` (${modelLabel})` : ''}</div>`;
+          const idx = objIndexMap ? objIndexMap.get(o) : undefined;
+          const dataAttr = (idx !== undefined) ? ` data-placed-index="${idx}"` : '';
+          hierarchy.innerHTML += `<div class=\"hierarchy-item\"${dataAttr}>${kind}${atStr}${modelLabel ? ` (${modelLabel})` : ''}</div>`;
+        }
+      }
+      // Clicking a hierarchy item selects the corresponding 3D object.
+      if (objIndexMap) {
+        for (const item of hierarchy.querySelectorAll('.hierarchy-item[data-placed-index]')) {
+          item.style.cursor = 'pointer';
+          item.addEventListener('click', () => {
+            const idx = parseInt(item.getAttribute('data-placed-index'), 10);
+            if (viewport3d && !isNaN(idx)) viewport3d.select(idx);
+          });
         }
       }
     }
@@ -342,12 +387,15 @@
       const placedCount = viewport3d ? (viewport3d.placed ? viewport3d.placed.length : 0) : 0;
       if (!viewport3d) { updateStatus(); return; }
       viewport3d.clearObjects();
+      // Map each successfully-placed object to its placed-array index so the
+      // hierarchy panel can select the right object.
+      const objIndexMap = new WeakMap();
       for (const o of objs) {
         const g = viewport3d.addObject(o, gmap.scale ?? 1);
-        if (!g) continue;
+        if (g) objIndexMap.set(o, viewport3d.placed.length - 1);
       }
       document.getElementById('status-zoom').textContent = '3D preview: ' + (viewport3d.placed ? viewport3d.placed.length : 0) + ' obj';
-      buildHierarchy(gmap);
+      buildHierarchy(gmap, objIndexMap);
     });
 
     document.getElementById('camera-speed').addEventListener('input', () => {

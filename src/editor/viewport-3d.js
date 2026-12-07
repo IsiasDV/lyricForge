@@ -112,15 +112,90 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     updateCamera();
   }
 
-  // ---- input: orbit / pan / zoom ----
+  // ---- input: orbit / pan / zoom / select / transform ----
+  function pickGizmoAxis(sx, sy) {
+    if (!gizmo || selectedIndex < 0) return null;
+    const ndc = ndcFromEvent(sx, sy);
+    mouse.x = ndc.x;
+    mouse.y = ndc.y;
+    raycaster.setFromCamera(mouse, camera);
+    const intersects = raycaster.intersectObjects(gizmo.group.children, true);
+    if (intersects.length === 0) return null;
+    let obj = intersects[0].object;
+    while (obj && obj !== gizmo.group) {
+      if (obj.userData?.axis) return obj.userData.axis;
+      obj = obj.parent;
+    }
+    return null;
+  }
+
+  function startTransform(axis, e) {
+    isTransforming = true;
+    transformAxis = axis;
+    const group = placed[selectedIndex];
+    transformStart = {
+      pos: group.position.clone(),
+      rot: group.rotation.clone(),
+      scale: group.scale.clone(),
+      mouse: new THREE.Vector2(e.clientX, e.clientY),
+    };
+    canvasEl.style.cursor = 'grabbing';
+  }
+
   canvasEl.addEventListener('mousedown', (e) => {
     lastX = e.clientX; lastY = e.clientY;
-    if (e.button === 0) { isOrbiting = true; canvasEl.style.cursor = 'grabbing'; }
+    if (e.button === 0) {
+      // Try gizmo handle pick first
+      const axis = pickGizmoAxis(e.clientX, e.clientY);
+      if (axis) {
+        startTransform(axis, e);
+        e.preventDefault();
+        return;
+      }
+      // Otherwise try object selection
+      const idx = pickObject(e.clientX, e.clientY);
+      if (idx >= 0) {
+        select(idx);
+      } else {
+        deselect();
+      }
+      // Begin orbit on drag (but not if we just started transforming)
+      isOrbiting = true;
+      canvasEl.style.cursor = 'grabbing';
+      e.preventDefault();
+      return;
+    }
     if (e.button === 2) { isPanning = true; canvasEl.style.cursor = 'grabbing'; }
     e.preventDefault();
   });
 
   window.addEventListener('mousemove', (e) => {
+    if (isTransforming && transformAxis && selectedIndex >= 0) {
+      const dx = e.clientX - transformStart.mouse.x;
+      const dy = e.clientY - transformStart.mouse.y;
+      const sensitivity = 0.0005 * spherical.radius;
+      let delta = 0;
+      if (transformAxis === 'x') delta = dx * sensitivity;
+      else if (transformAxis === 'y') delta = -dy * sensitivity;
+      else if (transformAxis === 'z') delta = dx * sensitivity;
+      const group = placed[selectedIndex];
+      group.position.copy(transformStart.pos);
+      group.rotation.copy(transformStart.rot);
+      group.scale.copy(transformStart.scale);
+      const worldAxis = new THREE.Vector3();
+      if (transformAxis === 'x') worldAxis.set(1, 0, 0);
+      else if (transformAxis === 'y') worldAxis.set(0, 1, 0);
+      else if (transformAxis === 'z') worldAxis.set(0, 0, 1);
+      if (transformMode === 'translate') {
+        group.position.addScaledVector(worldAxis, delta);
+      } else if (transformMode === 'rotate') {
+        group.rotateOnWorldAxis(worldAxis, delta);
+      } else if (transformMode === 'scale') {
+        group.scale.multiplyScalar(Math.max(1 + delta, 0.01));
+      }
+      updateTransformGizmo();
+      return;
+    }
     if (!isOrbiting && !isPanning) return;
     const dx = e.clientX - lastX;
     const dy = e.clientY - lastY;
@@ -140,9 +215,17 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
   });
 
   window.addEventListener('mouseup', (e) => {
-    if (e.button === 0) isOrbiting = false;
+    if (e.button === 0) {
+      isOrbiting = false;
+      if (isTransforming) {
+        isTransforming = false;
+        transformAxis = null;
+        transformStart = { pos: null, rot: null, scale: null, mouse: null };
+        canvasEl.style.cursor = '';
+      }
+    }
     if (e.button === 2) isPanning = false;
-    canvasEl.style.cursor = '';
+    if (!isTransforming) canvasEl.style.cursor = '';
   });
 
   canvasEl.addEventListener('wheel', (e) => {
@@ -170,6 +253,10 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
       case '-': case '_': case 'ArrowDown': e.preventDefault(); zoomBy(1.1); break;
       case 'r': case 'R': case 'Escape': e.preventDefault(); resetView(true); break;
       case 'f': case 'F': e.preventDefault(); frameAll(); break;
+      // Transform modes: 1 = translate, 2 = rotate, 3 = scale
+      case '1': e.preventDefault(); setTransformMode('translate'); break;
+      case '2': e.preventDefault(); setTransformMode('rotate'); break;
+      case '3': e.preventDefault(); setTransformMode('scale'); break;
       default: break;
     }
   });
@@ -201,6 +288,19 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
   }
 
   const placed = [];
+  const placedData = [];
+
+  // Selection + transform state
+  let selectedIndex = -1;
+  let transformMode = 'translate';
+  let selectionHelper = null;
+  let gizmo = null;
+  let isTransforming = false;
+  let transformAxis = null;
+  let transformStart = { pos: null, rot: null, scale: null, mouse: null };
+
+  const raycaster = new THREE.Raycaster();
+  const mouse = new THREE.Vector2();
 
   let animId = null;
   let lastTime = performance.now();
@@ -209,6 +309,7 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
     updateMovement(dt);
+    if (selectionHelper) selectionHelper.update();
     renderer.render(scene, camera);
     animId = requestAnimationFrame(animate);
   };
@@ -219,6 +320,8 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
   const receiver = deps?.receiver ?? null;
   const onProgressCb = typeof deps?.onProgress === 'function' ? deps.onProgress : null;
   const onErrorCb = typeof deps?.onError === 'function' ? deps.onError : null;
+  const onSelectionChangeCb = typeof deps?.onSelectionChange === 'function' ? deps.onSelectionChange : null;
+  const onTransformModeCb = typeof deps?.onTransformModeChange === 'function' ? deps.onTransformModeChange : null;
 
   async function loadGltf(url) {
     if (receiver) {
@@ -319,6 +422,7 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     scene.add(group);
     frameAll();
     placed.push(group);
+    placedData.push(obj);
     return group;
   }
 
@@ -328,6 +432,140 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
       g.traverse((o) => { o.geometry?.dispose?.(); const m = o.material; if (m) { m.map?.dispose?.(); m.dispose(); } });
     }
     placed.length = 0;
+    placedData.length = 0;
+    deselect();
+    removeTransformGizmo();
+  }
+
+  // ---- Selection + Transform API ----
+
+  function ndcFromEvent(sx, sy) {
+    const rect = canvasEl.getBoundingClientRect();
+    const x = ((sx - rect.left) / rect.width) * 2 - 1;
+    const y = -((sy - rect.top) / rect.height) * 2 + 1;
+    return { x, y };
+  }
+
+  function pickObject(sx, sy) {
+    const ndc = ndcFromEvent(sx, sy);
+    mouse.x = ndc.x;
+    mouse.y = ndc.y;
+    raycaster.setFromCamera(mouse, camera);
+    const intersects = raycaster.intersectObjects(placed, true);
+    if (intersects.length === 0) return -1;
+    const hitObj = intersects[0].object;
+    let group = hitObj;
+    while (group && group.parent && group.parent !== scene) group = group.parent;
+    const idx = placed.indexOf(group);
+    return idx >= 0 ? idx : -1;
+  }
+
+  function createBoxHelper(group) {
+    if (selectionHelper) scene.remove(selectionHelper);
+    selectionHelper = new THREE.BoxHelper(group, 0x4c4eef);
+    selectionHelper.material.linewidth = 2;
+    selectionHelper.renderOrder = 999;
+    scene.add(selectionHelper);
+  }
+
+  function removeSelectionHelper() {
+    if (selectionHelper) { scene.remove(selectionHelper); selectionHelper = null; }
+  }
+
+  function createArrow(dir, color, length) {
+    const arrow = new THREE.ArrowHelper(dir, new THREE.Vector3(0, 0, 0), length, color);
+    return arrow;
+  }
+
+  function createTransformGizmo() {
+    if (gizmo) removeTransformGizmo();
+    const length = 2;
+    const gizmoGroup = new THREE.Group();
+    const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3 });
+    const lineX = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(length,0,0)]), lineMat);
+    const arrowX = createArrow(new THREE.Vector3(1,0,0), 0xff0000, length);
+    const lineY = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,length,0)]), lineMat);
+    const arrowY = createArrow(new THREE.Vector3(0,1,0), 0x00ff00, length);
+    const lineZ = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,length)]), lineMat);
+    const arrowZ = createArrow(new THREE.Vector3(0,0,1), 0x0000ff, length);
+    lineX.userData.axis = 'x'; arrowX.userData.axis = 'x';
+    lineY.userData.axis = 'y'; arrowY.userData.axis = 'y';
+    lineZ.userData.axis = 'z'; arrowZ.userData.axis = 'z';
+    gizmoGroup.add(lineX, arrowX, lineY, arrowY, lineZ, arrowZ);
+    scene.add(gizmoGroup);
+    gizmo = { group: gizmoGroup, length, lineX, arrowX, lineY, arrowY, lineZ, arrowZ };
+  }
+
+  function updateTransformGizmo() {
+    if (!gizmo || selectedIndex < 0) return;
+    const group = placed[selectedIndex];
+    gizmo.group.position.copy(group.position);
+    gizmo.group.quaternion.copy(group.quaternion);
+    // Scale gizmo relative to camera distance so it stays visible at any map scale
+    const dist = camera.position.distanceTo(group.position);
+    gizmo.group.scale.setScalar(Math.max(dist * 0.05, 0.5));
+    gizmo.group.updateMatrixWorld();
+    if (selectionHelper) selectionHelper.update();
+  }
+
+  function removeTransformGizmo() {
+    if (gizmo) {
+      gizmo.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      scene.remove(gizmo.group);
+      gizmo = null;
+    }
+  }
+
+  function select(index) {
+    if (index === selectedIndex) return;
+    deselect();
+    if (index < 0 || index >= placed.length) { selectedIndex = -1; return; }
+    selectedIndex = index;
+    createBoxHelper(placed[index]);
+    createTransformGizmo();
+    updateTransformGizmo();
+    onSelectionChangeCb?.(selectedIndex);
+  }
+
+  function deselect() {
+    selectedIndex = -1;
+    removeSelectionHelper();
+    removeTransformGizmo();
+    onSelectionChangeCb?.(-1);
+  }
+
+  function getSelectedObject() { return selectedIndex >= 0 ? placed[selectedIndex] : null; }
+  function getSelectedData() { return selectedIndex >= 0 ? placedData[selectedIndex] : null; }
+  function getSelectedIndex() { return selectedIndex; }
+  function setTransformMode(mode) { transformMode = mode; onTransformModeCb?.(mode); }
+
+  function translateSelected(axis, delta) {
+    if (selectedIndex < 0) return;
+    const group = placed[selectedIndex];
+    const worldAxis = new THREE.Vector3();
+    if (axis === 'x') worldAxis.set(1, 0, 0);
+    else if (axis === 'y') worldAxis.set(0, 1, 0);
+    else if (axis === 'z') worldAxis.set(0, 0, 1);
+    group.position.addScaledVector(worldAxis, delta);
+    updateTransformGizmo();
+  }
+
+  function rotateSelected(axis, angle) {
+    if (selectedIndex < 0) return;
+    const group = placed[selectedIndex];
+    const worldAxis = new THREE.Vector3();
+    if (axis === 'x') worldAxis.set(1, 0, 0);
+    else if (axis === 'y') worldAxis.set(0, 1, 0);
+    else if (axis === 'z') worldAxis.set(0, 0, 1);
+    group.rotateOnWorldAxis(worldAxis, angle);
+    updateTransformGizmo();
+  }
+
+  function scaleSelected(factor) {
+    if (selectedIndex < 0) return;
+    const group = placed[selectedIndex];
+    group.scale.multiplyScalar(factor);
+    updateTransformGizmo();
   }
 
   function resize(width, height) {
@@ -350,5 +588,5 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
   function getGridVisible() { return grid && grid.visible; }
   function setFloorVisible(v) { if (!ground) return ground.visible; ground.visible = !!v; return ground.visible; }
   function getFloorVisible() { return ground && ground.visible; }
-  return { scene, camera, renderer, resize, render, dispose, addObject, clearObjects, resetView, frameAll, zoomBy, setSpeed, getSpeed, setNearClip, getNearClip, setFarClip, getFarClip, moveCamera, placed, start, stop, grid, axes, receiver, loader, setGridVisible, getGridVisible, setFloorVisible, getFloorVisible };
+  return { scene, camera, renderer, resize, render, dispose, addObject, clearObjects, resetView, frameAll, zoomBy, setSpeed, getSpeed, setNearClip, getNearClip, setFarClip, getFarClip, moveCamera, placed, placedData, start, stop, grid, axes, receiver, loader, setGridVisible, getGridVisible, setFloorVisible, getFloorVisible, select, deselect, getSelectedObject, getSelectedData, getSelectedIndex, setTransformMode, translateSelected, rotateSelected, scaleSelected, pickObject };
 }
