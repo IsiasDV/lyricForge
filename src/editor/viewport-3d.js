@@ -270,7 +270,10 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     if (modelUrl) {
       loadObjectModel(obj, modelUrl, group);
     } else if (kind === 'box') {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xff6a3a, roughness: 0.8, metalness: 0.4, transparent: true, opacity: 0.4 }));
+      let boxColor = 0x888888; // neutral for map-models / unknown
+      if (obj.kind === 'barrier') boxColor = 0x3a86ff;   // blue barriers
+      if (obj.kind === 'enemy-area' || obj.kind === 'enemy-area-open') boxColor = 0xff6a3a; // orange enemy areas
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: boxColor, roughness: 0.8, metalness: 0.4, transparent: true, opacity: 0.4 }));
       mesh.scale.set((obj.max?.[0] ?? 1) - (obj.min?.[0] ?? 0), (obj.max?.[1] ?? 1) - (obj.min?.[1] ?? 0), (obj.max?.[2] ?? 1) - (obj.min?.[2] ?? 0));
       mesh.position.set((obj.min?.[0] ?? 0) + (obj.max?.[0] ?? 1) / 2, (obj.min?.[1] ?? 0) + (obj.max?.[1] ?? 1) / 2, (obj.min?.[2] ?? 0) + (obj.max?.[2] ?? 1) / 2);
       group.add(mesh);
