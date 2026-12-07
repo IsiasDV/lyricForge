@@ -362,14 +362,15 @@
         });
       }
       // Clicking a hierarchy item selects the corresponding 3D object.
-      if (objIndexMap) {
-        for (const item of hierarchy.querySelectorAll('.hierarchy-item[data-placed-index]')) {
-          item.style.cursor = 'pointer';
-          item.addEventListener('click', () => {
-            const idx = parseInt(item.getAttribute('data-placed-index'), 10);
-            if (viewport3d && !isNaN(idx)) viewport3d.select(idx);
-          });
-        }
+      for (const item of hierarchy.querySelectorAll('.hierarchy-item[data-placed-index]')) {
+        item.style.cursor = 'pointer';
+        item.addEventListener('click', () => {
+          const idx = parseInt(item.getAttribute('data-placed-index'), 10);
+          if (viewport3d && !isNaN(idx)) {
+            viewport3d.select(idx);
+            viewport3d.render();
+          }
+        });
       }
     }
 
