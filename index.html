@@ -343,7 +343,7 @@
       if (!viewport3d) { updateStatus(); return; }
       viewport3d.clearObjects();
       for (const o of objs) {
-        const g = viewport3d.addObject(o);
+        const g = viewport3d.addObject(o, gmap.scale ?? 1);
         if (!g) continue;
       }
       document.getElementById('status-zoom').textContent = '3D preview: ' + (viewport3d.placed ? viewport3d.placed.length : 0) + ' obj';
