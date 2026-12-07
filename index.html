@@ -26,13 +26,15 @@
     .status b { color: #dcd6f7; }
 
     .hierarchy-scroll {
-      max-height: 220px;
+      max-height: 500px;
       overflow-y: auto;
       border: 1px solid #332a5c;
       border-radius: 6px;
       padding: 8px;
       background: rgba(10, 6, 20, 0.6);
       margin-bottom: 8px;
+      resize: vertical;
+      overflow: auto;
     }
     .hierarchy-scroll::-webkit-scrollbar { width: 8px; }
     .hierarchy-scroll::-webkit-scrollbar-track { background: rgba(40, 32, 80, 0.4); border-radius: 4px; }
@@ -160,13 +162,13 @@
   <script type="module">
     // Transform mode buttons
     document.getElementById('btn-transform-translate').addEventListener('click', () => {
-      if (viewport3d) { viewport3d.setTransformMode('translate'); document.getElementById('status-transform-mode').textContent = 'Mode: Translate'; }
+      if (viewport3d && typeof viewport3d.setTransformMode === 'function') { viewport3d.setTransformMode('translate'); document.getElementById('status-transform-mode').textContent = 'Mode: Translate'; }
     });
     document.getElementById('btn-transform-rotate').addEventListener('click', () => {
-      if (viewport3d) { viewport3d.setTransformMode('rotate'); document.getElementById('status-transform-mode').textContent = 'Mode: Rotate'; }
+      if (viewport3d && typeof viewport3d.setTransformMode === 'function') { viewport3d.setTransformMode('rotate'); document.getElementById('status-transform-mode').textContent = 'Mode: Rotate'; }
     });
     document.getElementById('btn-transform-scale').addEventListener('click', () => {
-      if (viewport3d) { viewport3d.setTransformMode('scale'); document.getElementById('status-transform-mode').textContent = 'Mode: Scale'; }
+      if (viewport3d && typeof viewport3d.setTransformMode === 'function') { viewport3d.setTransformMode('scale'); document.getElementById('status-transform-mode').textContent = 'Mode: Scale'; }
     });
 
     // Global error reporter — shows a visible overlay if anything fails at runtime.
