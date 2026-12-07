@@ -275,7 +275,7 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
       if (obj.kind === 'enemy-area' || obj.kind === 'enemy-area-open') boxColor = 0xff6a3a; // orange enemy areas
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: boxColor, roughness: 0.8, metalness: 0.4, transparent: true, opacity: 0.4 }));
       mesh.scale.set((obj.max?.[0] ?? 1) - (obj.min?.[0] ?? 0), (obj.max?.[1] ?? 1) - (obj.min?.[1] ?? 0), (obj.max?.[2] ?? 1) - (obj.min?.[2] ?? 0));
-      mesh.position.set((obj.min?.[0] ?? 0) + (obj.max?.[0] ?? 1) / 2, (obj.min?.[1] ?? 0) + (obj.max?.[1] ?? 1) / 2, (obj.min?.[2] ?? 0) + (obj.max?.[2] ?? 1) / 2);
+      mesh.position.set(((obj.min?.[0] ?? 0) + (obj.max?.[0] ?? 0)) / 2, ((obj.min?.[1] ?? 0) + (obj.max?.[1] ?? 0)) / 2, ((obj.min?.[2] ?? 0) + (obj.max?.[2] ?? 0)) / 2);
       group.add(mesh);
     } else if (kind === 'sphere') {
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.35, 24, 16), new THREE.MeshStandardMaterial({ color: 0x4c9ef7, roughness: 0.6, metalness: 0.4, transparent: true, opacity: 0.4 }));
