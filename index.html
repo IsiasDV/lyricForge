@@ -305,10 +305,6 @@
       const panel = document.getElementById('camera-controls');
       panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
     });
-        }
-      draw();
-      }
-    });
     document.getElementById('btn-grid').addEventListener('click', () => {
       if (!viewport3d) return;
       const vis = viewport3d.setGridVisible(!viewport3d.getGridVisible());
