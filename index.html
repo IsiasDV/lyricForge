@@ -271,58 +271,10 @@
       map = fillTiles(map, `${map.id}:layer:tile`, t.x, t.y, from, selectedTile);
       draw();
     });
-    document.getElementById('btn-view-3d').addEventListener('click', async () => { if (!viewport3d) { initViewport3D(); } return;
-      viewMode = viewMode === '3d' ? '2d' : '3d';
-      const canvas3 = document.getElementById('viewport3d');
-      const show3 = viewMode === '3d';
-      canvas3.style.display = show3 ? 'block' : 'none';
-      camPanel.style.display = show3 ? 'flex' : 'none';
-      document.getElementById('editor').style.display = show3 ? 'none' : 'block';
-      if (show3) {
-        if (!viewport3dReady) {
-          try {
-            const mod = await import('./src/editor/viewport-3d.js');
-            viewport3d = mod.createEditorViewport3D(canvas3, { receiver: assetsReceiver, onProgress: (p) => updateAssetStatus(p), onError: (e) => { assetStatus = 'error'; const el2 = document.getElementById('status-assets'); if (el2) el2.textContent = 'error'; console.warn('ASSETS_MODEL_ERROR', e); } });
-            viewport3dReady = true;
-          } catch (e) {
-            console.error('3D viewport unavailable:', e);
-            const errMsg = (e?.message ? String(e.message) : '') + (e?.stack ? ' :: ' + String(e.stack).split('\n')[0] : '');
-            viewport3dReady = false;
-            viewMode = '2d';
-            canvas3.style.display = 'none';
-            document.getElementById('editor').style.display = 'block';
-            const overlay = document.getElementById('error-overlay');
-            const pre = document.getElementById('error-message');
-            if (overlay && pre) { pre.textContent = '3D viewport failed to load Three.js:\n' + errMsg; overlay.style.display = 'block'; }
-            return;
-          }
-        }
-        if (viewport3dReady && !viewport3d) {
-          // Recreate viewport after it was disposed (e.g. toggled back from 2d).
-          try {
-            const mod = await import('./src/editor/viewport-3d.js');
-            viewport3d = mod.createEditorViewport3D(canvas3, { receiver: assetsReceiver, onProgress: (p) => updateAssetStatus(p), onError: (e) => { assetStatus = 'error'; const el2 = document.getElementById('status-assets'); if (el2) el2.textContent = 'error'; console.warn('ASSETS_MODEL_ERROR', e); } });
-          } catch (e) {
-            viewport3dReady = false;
-            const errMsg = (e?.message ? String(e.message) : '') + (e?.stack ? ' :: ' + String(e.stack).split('\\n')[0] : '');
-            viewMode = '2d';
-            canvas3.style.display = 'none';
-            document.getElementById('editor').style.display = 'block';
-            const overlay = document.getElementById('error-overlay');
-            const pre = document.getElementById('error-message');
-            if (overlay && pre) { pre.textContent = '3D viewport failed to recreate:\\n' + errMsg; overlay.style.display = 'block'; }
-            return;
-          }
-        }
-        if (viewport3d) {
-          // Defer resize one frame so canvas3.clientWidth/Height are non-zero
-          // after display:block layout flushes.
-          requestAnimationFrame(() => {
-            viewport3d.resize(canvas3.clientWidth || 400, canvas3.clientHeight || 300);
-            viewport3d.setSpeed(parseFloat(document.getElementById('camera-speed').value));
-            viewport3d.start();
-            viewport3d.render();
-          });
+    document.getElementById('btn-view-3d').addEventListener('click', () => {
+      const panel = document.getElementById('camera-controls');
+      panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+    });
         }
       draw();
       }
