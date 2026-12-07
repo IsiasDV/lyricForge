@@ -328,6 +328,7 @@
       hierarchy.innerHTML = '';
       const modelName = gmap?.model ? gmap.model : '(none)';
       const modelBtn = document.createElement('button');
+      modelBtn.type = 'button';
       modelBtn.className = 'hierarchy-item';
       modelBtn.innerHTML = '<strong>Map Model:</strong> ' + modelName;
       hierarchy.appendChild(modelBtn);
@@ -348,6 +349,7 @@
           const dataAttr = (idx !== undefined) ? ' data-placed-index="' + idx + '"' : '';
           const label = kind + atStr + (modelLabel ? ' (' + modelLabel + ')' : '');
           const btn = document.createElement('button');
+          btn.type = 'button';
           btn.className = 'hierarchy-item';
           btn.textContent = label;
           btn.setAttribute('data-placed-index', idx);

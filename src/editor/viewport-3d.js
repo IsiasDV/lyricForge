@@ -177,7 +177,7 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
       let delta = 0;
       if (transformAxis === 'x') delta = dx * sensitivity;
       else if (transformAxis === 'y') delta = -dy * sensitivity;
-      else if (transformAxis === 'z') delta = dx * sensitivity;
+      else if (transformAxis === 'z') delta = -dx * sensitivity;
       const group = placed[selectedIndex];
       group.position.copy(transformStart.pos);
       group.rotation.copy(transformStart.rot);
