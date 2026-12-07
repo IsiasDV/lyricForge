@@ -325,8 +325,24 @@
 
     function buildHierarchy(gmap, objIndexMap) {
       const hierarchy = document.getElementById('hierarchy');
-      const objs = collectMapObjects(gmap);
-      const kinds = objectTypes(gmap);
+      const mapObjs = collectMapObjects(gmap);
+      // Also include objects dynamically added via the Add Object modal
+      // (they live in viewport3d.placedData but not in the map definition).
+      const placedObjs = viewport3d ? viewport3d.placedData : [];
+      const sigSet = new Set();
+      for (const o of mapObjs) {
+        sigSet.add(objSig(o));
+      }
+      const allObjs = [...mapObjs];
+      for (const o of placedObjs) {
+        const s = objSig(o);
+        if (!sigSet.has(s)) {
+          allObjs.push(o);
+          sigSet.add(s);
+        }
+      }
+      // Group by kind
+      const kinds = [...new Set(allObjs.map(o => o.kind))].sort();
       hierarchy.innerHTML = '';
       const modelName = gmap?.model ? gmap.model : '(none)';
       const modelBtn = document.createElement('button');
@@ -335,7 +351,7 @@
       modelBtn.innerHTML = '<strong>Map Model:</strong> ' + modelName;
       hierarchy.appendChild(modelBtn);
       for (const kind of kinds) {
-        const kindObjs = objs.filter(o => o.kind === kind);
+        const kindObjs = allObjs.filter(o => o.kind === kind);
         if (!kindObjs.length) continue;
         const wrapper = document.createElement('div');
         wrapper.className = 'type-wrapper expanded';
@@ -347,7 +363,7 @@
           const atStr = Array.isArray(o.at) ? ' @ [' + o.at.join(', ') + ']' : '';
           const modelUrl = getObjectModel(o);
           const modelLabel = modelUrl ? modelUrl.split('/').pop() : '';
-          const idx = objIndexMap ? objIndexMap.get(o) : undefined;
+          const idx = objIndexMap ? objIndexMap.get(objSig(o)) : undefined;
           const label = kind + atStr + (modelLabel ? ' (' + modelLabel + ')' : '');
           const btn = document.createElement('button');
           btn.type = 'button';
@@ -378,8 +394,16 @@
         });
       }
     }
+
+    // Signature for matching objects across collectMapObjects() calls
+    // (each call creates fresh object instances, so we can't use WeakMap).
+    function objSig(o) {
+      return JSON.stringify({ kind: o.kind, at: o.at, model: o.model });
+    }
+
     // Expose to other module scripts (e.g. Add Object modal).
     window.buildHierarchy = buildHierarchy;
+    window.objSig = objSig;
 
     function worldFromScreen(sx, sy) {
       return screenToWorld(view, sx, sy, canvas.width, canvas.height);
@@ -446,10 +470,10 @@
       viewport3d.clearObjects();
       // Map each successfully-placed object to its placed-array index so the
       // hierarchy panel can select the right object.
-      const objIndexMap = new WeakMap();
+      const objIndexMap = new Map();
       for (const o of objs) {
         const g = viewport3d.addObject(o, gmap.scale ?? 1);
-        if (g) objIndexMap.set(o, viewport3d.placed.length - 1);
+        if (g) objIndexMap.set(objSig(o), viewport3d.placed.length - 1);
       }
       document.getElementById('status-zoom').textContent = '3D preview: ' + (viewport3d.placed ? viewport3d.placed.length : 0) + ' obj';
       buildHierarchy(gmap, objIndexMap);
@@ -641,11 +665,12 @@ import { collectMapObjects } from './src/editor/objects.js';
           if (!vp || !gmap) return;
           const g = vp.addObject(o, gmap.scale || 1);
           if (g) {
-            // Build objIndexMap for all placed objects so hierarchy buttons get correct indices.
-            const objIndexMap = new WeakMap();
+            // Build objIndexMap (signature-keyed) for all placed objects so
+            // hierarchy buttons get correct indices across module boundaries.
+            const objIndexMap = new Map();
             for (let i = 0; i < vp.placed.length; i++) {
               const obj = vp.placedData[i];
-              objIndexMap.set(obj, i);
+              objIndexMap.set(objSig(obj), i);
             }
             window.buildHierarchy(gmap, objIndexMap);
             addModal.style.display = 'none';
