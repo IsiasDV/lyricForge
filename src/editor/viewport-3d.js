@@ -340,10 +340,7 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
 
   function loadObjectModel(obj, modelUrl, group) {
     const scale = obj.scale ?? 1;
-    // Position the group at the object's world position so gizmo follows correctly
-    if (Array.isArray(obj.at)) {
-      group.position.set(obj.at[0] ?? 0, obj.at[1] ?? 0, obj.at[2] ?? 0);
-    }
+    // Group is already at the object's world position (set by addObject).
     loadGltf(modelUrl).then((gltf) => {
       const model = gltf.scene;
       model.scale.setScalar(scale);
@@ -372,11 +369,25 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     const kind = objectMeshKind(obj);
     if (!modelUrl && !kind) return null; // no-collide / unknown: nothing to draw
     const group = new THREE.Group();
-    // Position the group at the object's world position so the transform gizmo follows correctly.
-    if (Array.isArray(obj.at)) {
-      group.position.set(obj.at[0] * mapScale ?? 0, obj.at[1] * mapScale ?? 0, obj.at[2] * mapScale ?? 0);
-    }
     const s = mapScale;
+
+    // Compute the object's world-space center position so the transform gizmo
+    // sits on the object instead of the world origin. Different kinds store
+    // their position in different fields:
+    //   box    -> center of min/max bounding box
+    //   others -> obj.at array
+    let worldX = 0, worldY = 0, worldZ = 0;
+    if (kind === 'box') {
+      worldX = (((obj.min?.[0] ?? 0) + (obj.max?.[0] ?? 0)) / 2) * s;
+      worldY = (((obj.min?.[1] ?? 0) + (obj.max?.[1] ?? 0)) / 2) * s;
+      worldZ = (((obj.min?.[2] ?? 0) + (obj.max?.[2] ?? 0)) / 2) * s;
+    } else if (Array.isArray(obj.at)) {
+      worldX = obj.at[0] * s;
+      worldY = obj.at[1] * s;
+      worldZ = obj.at[2] * s;
+    }
+    group.position.set(worldX, worldY, worldZ);
+
     if (modelUrl) {
       loadObjectModel(obj, modelUrl, group);
     } else if (kind === 'box') {
@@ -385,7 +396,7 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
       if (obj.kind === 'enemy-area' || obj.kind === 'enemy-area-open') boxColor = 0xff6a3a; // orange enemy areas
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: boxColor, roughness: 0.8, metalness: 0.4, transparent: true, opacity: 0.4 }));
       mesh.scale.set((obj.max?.[0] ?? 1) - (obj.min?.[0] ?? 0), (obj.max?.[1] ?? 1) - (obj.min?.[1] ?? 0), (obj.max?.[2] ?? 1) - (obj.min?.[2] ?? 0));
-      // Mesh at local origin; group is already at world position.
+      // Mesh at local origin; group carries the world position.
       group.add(mesh);
     } else if (kind === 'sphere') {
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.35, 24, 16), new THREE.MeshStandardMaterial({ color: 0x4c9ef7, roughness: 0.6, metalness: 0.4, transparent: true, opacity: 0.4 }));
