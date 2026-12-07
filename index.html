@@ -26,17 +26,22 @@
     .status b { color: #dcd6f7; }
 
     .hierarchy-scroll {
-      max-height: 500px;
+      position: absolute;
+      top: 60px;
+      right: 12px;
+      width: 300px;
+      height: 320px;
+      min-width: 200px;
+      min-height: 120px;
       overflow-y: auto;
       border: 1px solid #332a5c;
       border-radius: 6px;
       padding: 8px;
-      background: rgba(10, 6, 20, 0.6);
-      margin-bottom: 8px;
-      resize: vertical;
-      overflow: auto;
-      flex: 1;
-      min-height: 0;
+      background: rgba(10, 6, 20, 0.85);
+      margin: 0;
+      resize: both;
+      z-index: 40;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
     }
     .hierarchy-scroll::-webkit-scrollbar { width: 8px; }
     .hierarchy-scroll::-webkit-scrollbar-track { background: rgba(40, 32, 80, 0.4); border-radius: 4px; }
@@ -82,10 +87,6 @@
       <button onclick="document.getElementById('error-overlay').style.display='none'" style="margin-top:12px; background:#4c4eef; border:none; color:#fff; padding:8px 16px; border-radius:4px; cursor:pointer;">Dismiss</button>
     </div>
     <aside id="sidebar">
-      <h2>Map Hierarchy</h2>
-      <div class="hierarchy-scroll">
-        <div id="hierarchy"></div>
-      </div>
       <h2>Map</h2>
       <div class="row">
         <button id="btn-new" class="primary">New Map</button>
@@ -132,9 +133,14 @@
         <div>Zoom: <b id="status-zoom">1×</b></div>
         <div>Assets: <b id="status-assets">idle</b></div>
       </div>
+
     </aside>
     <main id="main">
       <canvas id="viewport3d"></canvas>
+<div class="hierarchy-scroll">
+        <div id="hierarchy"></div>
+      </div>
+
       <div id="camera-controls">
         <div class="camera-panel">
           <div class="cam-slider">
