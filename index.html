@@ -25,6 +25,20 @@
     .status { margin-top: auto; font-size: 12px; color: #8a84ad; padding-top: 8px; border-top: 1px solid #332a5c; }
     .status b { color: #dcd6f7; }
 
+    .hierarchy-scroll {
+      max-height: 220px;
+      overflow-y: auto;
+      border: 1px solid #332a5c;
+      border-radius: 6px;
+      padding: 8px;
+      background: rgba(10, 6, 20, 0.6);
+      margin-bottom: 8px;
+    }
+    .hierarchy-scroll::-webkit-scrollbar { width: 8px; }
+    .hierarchy-scroll::-webkit-scrollbar-track { background: rgba(40, 32, 80, 0.4); border-radius: 4px; }
+    .hierarchy-scroll::-webkit-scrollbar-thumb { background: #443d82; border-radius: 4px; }
+    .hierarchy-scroll::-webkit-scrollbar-thumb:hover { background: #5c54a8; }
+
     /* 3D viewport camera control overlay */
     #camera-controls { position: absolute; bottom: 12px; right: 12px; z-index: 10; display: none; flex-direction: column; gap: 10px; pointer-events: auto; }
     .camera-panel { background: rgba(26, 20, 50, 0.95); border: 1px solid #443d82; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 10px; min-width: 150px; backdrop-filter: blur(4px); }
@@ -50,7 +64,9 @@
     </div>
     <aside id="sidebar">
       <h2>Map Hierarchy</h2>
-      <div id="hierarchy"></div>
+      <div class="hierarchy-scroll">
+        <div id="hierarchy"></div>
+      </div>
       <h2>Map</h2>
       <div class="row">
         <button id="btn-new" class="primary">New Map</button>
