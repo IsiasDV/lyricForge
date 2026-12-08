@@ -338,11 +338,12 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     return new Promise((resolve, reject) => loader.load(url, resolve, undefined, reject));
   }
 
-  function loadObjectModel(obj, modelUrl, group, mapScale) {
+  function loadObjectModel(obj, modelUrl, group) {
     // Group is already at the object's world position (set by addObject).
+    // Models are rendered at their authored scale — mapScale only affects
+    // placeholder geometry sizes, not GLB models or object positions.
     loadGltf(modelUrl).then((gltf) => {
       const model = gltf.scene;
-      model.scale.setScalar(mapScale);
       // Model sits at local origin; group is already at world position.
       // Map models stay at their authored origin (no obj.at). Other objects
       // sit with their bottom at the group's world position.
@@ -378,20 +379,22 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     // their position in different fields:
     //   box    -> center of min/max bounding box
     //   others -> obj.at array
+    // Object positions are in the map model's authored space — mapScale only
+    // affects placeholder geometry sizes, not positions or GLB model scale.
     let worldX = 0, worldY = 0, worldZ = 0;
     if (kind === 'box') {
-      worldX = (((obj.min?.[0] ?? 0) + (obj.max?.[0] ?? 0)) / 2) * s;
-      worldY = (((obj.min?.[1] ?? 0) + (obj.max?.[1] ?? 0)) / 2) * s;
-      worldZ = (((obj.min?.[2] ?? 0) + (obj.max?.[2] ?? 0)) / 2) * s;
+      worldX = ((obj.min?.[0] ?? 0) + (obj.max?.[0] ?? 0)) / 2;
+      worldY = ((obj.min?.[1] ?? 0) + (obj.max?.[1] ?? 0)) / 2;
+      worldZ = ((obj.min?.[2] ?? 0) + (obj.max?.[2] ?? 0)) / 2;
     } else if (Array.isArray(obj.at)) {
-      worldX = obj.at[0] * s;
-      worldY = obj.at[1] * s;
-      worldZ = obj.at[2] * s;
+      worldX = obj.at[0];
+      worldY = obj.at[1];
+      worldZ = obj.at[2];
     }
     group.position.set(worldX, worldY, worldZ);
 
     if (modelUrl) {
-      loadObjectModel(obj, modelUrl, group, s);
+      loadObjectModel(obj, modelUrl, group);
     } else if (kind === 'box') {
       let boxColor = 0x888888; // neutral for map-models / unknown
       if (obj.kind === 'barrier') boxColor = 0x3a86ff;   // blue barriers
