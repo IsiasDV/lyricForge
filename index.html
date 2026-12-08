@@ -663,10 +663,10 @@ import { collectMapObjects } from './src/editor/objects.js';
           const gmap = gameMapById(sel.value);
           const vp = window.viewport3d;
           if (!vp || !gmap) return;
-          // Add every object at world origin so the transform gizmo sits
-          // around the object origin instead of the map's original coords.
-          const objAtOrigin = Object.assign({}, o, { at: [0, 0, 0] });
-          const g = vp.addObject(objAtOrigin, gmap.scale || 1);
+          // Add the object at its real map coordinates so the transform
+          // gizmo is created around the object's actual origin instead of
+          // the world origin.
+          const g = vp.addObject(o, gmap.scale || 1);
           if (g) {
             // Build objIndexMap (signature-keyed) for all placed objects so
             // hierarchy buttons get correct indices across module boundaries.
