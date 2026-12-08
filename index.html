@@ -257,6 +257,7 @@
     import { createEditorView, panEditorView, zoomAtScreen, toggleEditorGrid, setEditorGridCellSize, screenToWorld } from './src/editor/view.js';
     import { collectMapObjects, objectTypes, getObjectModel } from './src/editor/objects.js';
     import { gameMapById, gameMapSources, gameMaps, exportGameMapToPreset } from './src/editor/game-maps.js';
+    import { exportMapToPreset } from './src/format/preset.js';
     import { createAssetsReceiver } from './src/core/assets.js';
 
     const canvas = document.getElementById('viewport3d');
@@ -595,11 +596,141 @@
 
 
 
+    // ---- New Map dialog ---------------------------------------------------
+
+    // Collect unique music tracks from all built-in maps for the dropdown.
+    function collectAvailableMusic() {
+      const music = new Set();
+      for (const gmap of gameMaps) {
+        if (!gmap || !gmap.gameDef) continue;
+        const assets = gmap.gameDef.assets;
+        if (assets && Array.isArray(assets.music)) {
+          for (const m of assets.music) music.add(m);
+        }
+      }
+      return Array.from(music).sort();
+    }
+
+    const AVAILABLE_MUSIC = collectAvailableMusic();
+
+    function fillMusicDropdown() {
+      const sel = document.getElementById('new-map-music');
+      if (!sel) return;
+      // Keep existing "(none)" option, clear the rest
+      while (sel.options.length > 1) sel.remove(1);
+      for (const m of AVAILABLE_MUSIC) {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m.split('/').pop() || m;
+        sel.appendChild(opt);
+      }
+    }
+
+    let pendingModelUrl = null; // blob URL for an uploaded .glb model
+
     document.getElementById('btn-new').addEventListener('click', () => {
-      map = createMap({ id: 'editor', name: 'Editor Map', width: 64, height: 64 });
+      const modal = document.getElementById('new-map-modal');
+      const nameInput = document.getElementById('new-map-name');
+      const idInput = document.getElementById('new-map-id');
+      const modelInput = document.getElementById('new-map-model');
+      const widthInput = document.getElementById('new-map-width');
+      const heightInput = document.getElementById('new-map-height');
+
+      // Reset form
+      nameInput.value = '';
+      idInput.value = '';
+      modelInput.value = '';
+      pendingModelUrl = null;
+      widthInput.value = '64';
+      heightInput.value = '64';
+      fillMusicDropdown();
+
+      modal.style.display = 'block';
+      nameInput.focus();
+    });
+
+    // Auto-generate map ID from name
+    document.getElementById('new-map-name').addEventListener('input', (e) => {
+      const idInput = document.getElementById('new-map-id');
+      if (!idInput.value) {
+        const raw = e.target.value.toLowerCase().trim();
+        idInput.value = raw.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      }
+    });
+
+    // Handle .glb model upload -> create blob URL
+    document.getElementById('new-map-model').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (pendingModelUrl) URL.revokeObjectURL(pendingModelUrl);
+      pendingModelUrl = URL.createObjectURL(file);
+      console.info('NEW_MAP_MODEL', file.name, pendingModelUrl);
+    });
+
+    document.getElementById('close-new-map').addEventListener('click', () => {
+      document.getElementById('new-map-modal').style.display = 'none';
+    });
+
+    document.getElementById('btn-cancel-new-map').addEventListener('click', () => {
+      document.getElementById('new-map-modal').style.display = 'none';
+      if (pendingModelUrl) { URL.revokeObjectURL(pendingModelUrl); pendingModelUrl = null; }
+    });
+
+    document.getElementById('btn-create-map').addEventListener('click', () => {
+      const nameInput = document.getElementById('new-map-name');
+      const idInput = document.getElementById('new-map-id');
+      const widthInput = document.getElementById('new-map-width');
+      const heightInput = document.getElementById('new-map-height');
+      const musicSel = document.getElementById('new-map-music');
+
+      const name = nameInput.value.trim();
+      if (!name) { alert('Please enter a map name.'); return; }
+      const id = idInput.value.trim() || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const width = parseInt(widthInput.value, 10) || 64;
+      const height = parseInt(heightInput.value, 10) || 64;
+      const music = musicSel.value || null;
+
+      // Build game definition fields
+      const gameDef = {};
+      if (pendingModelUrl) {
+        gameDef.model = pendingModelUrl;
+        gameDef.scale = 1;
+        // Track model in assets for export
+        gameDef.assets = { images: [], models: [], sounds: [], music: music ? [music] : [], json: [] };
+      } else if (music) {
+        gameDef.assets = { images: [], models: [], sounds: [], music: [music], json: [] };
+      }
+
+      // Create the editor map
+      map = createMap({ id, name, width, height, model: pendingModelUrl, ...gameDef });
       view = createEditorView();
-      if (viewport3d) viewport3d.clearObjects();
+
+      // Clear 3D viewport and load the new map's model if any
+      if (viewport3d) {
+        viewport3d.clearObjects();
+        if (pendingModelUrl) {
+          // Add the map model as a map-model object so it appears in 3D
+          const modelObj = { kind: 'map-model', model: pendingModelUrl, scale: gameDef.scale ?? 1, at: [0, 0, 0] };
+          const g = viewport3d.addObject(modelObj, gameDef.scale ?? 1);
+          // Rebuild hierarchy for the custom map
+          const objIndexMap = new Map();
+          for (let i = 0; i < viewport3d.placed.length; i++) {
+            const obj = viewport3d.placedData[i];
+            objIndexMap.set(objSig(obj), i);
+          }
+          window.buildHierarchy({ id, name, model: pendingModelUrl, scale: gameDef.scale ?? 1 }, objIndexMap);
+        } else {
+          window.buildHierarchy({ id, name, model: null, scale: 1 }, new Map());
+        }
+        viewport3d.render();
+      }
+
       draw();
+
+      // Close modal and cleanup
+      document.getElementById('new-map-modal').style.display = 'none';
+      if (pendingModelUrl) { /* keep blob URL for the session; do not revoke */ }
+      pendingModelUrl = null;
     });
     document.getElementById('btn-fill').addEventListener('click', () => {
       const cx = canvas.width / 2;
@@ -738,9 +869,16 @@
       }
     });
     document.getElementById('btn-export-map').addEventListener('click', () => {
-      const sel = document.getElementById('game-map-select');
-      const preset = exportGameMapToPreset(sel.value);
-      if (!preset) { alert('Map not found'); return; }
+      let preset;
+      // If the current editor map is a custom (non-built-in) map, export it directly.
+      // Otherwise fall back to the built-in map selected in the dropdown.
+      if (map && map.id !== 'editor' && map.name !== 'Editor Map') {
+        preset = exportMapToPreset(map, map.gameDef ?? {});
+      } else {
+        const sel = document.getElementById('game-map-select');
+        preset = exportGameMapToPreset(sel.value);
+        if (!preset) { alert('Map not found'); return; }
+      }
       const json = JSON.stringify(preset, null, 2);
       const blob = new Blob([json], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -769,6 +907,50 @@
       }
     }, 1500);
   </script>
+
+    <!-- New Map Modal -->
+    <div id="new-map-modal" style="display:none; position:fixed; top:8px; left:8px; right:8px; bottom:8px; z-index:1000; background:#1e1838; border:1px solid #443d82; border-radius:8px; padding:12px; color:#dcd6f7; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <div style="font-weight:bold; font-size:16px;">New Map</div>
+        <button id="close-new-map" style="background:#2a2452; border:1px solid #443d82; color:#dcd6f7; padding:4px 10px; border-radius:4px; cursor:pointer;">Close</button>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label style="display:block; font-size:12px; color:#b6b0d8; margin-bottom:4px;">Map Name <span style="color:#ff6b6b;">*</span></label>
+        <input type="text" id="new-map-name" placeholder="e.g. My Custom Map" style="width:100%; padding:6px; background:#2a2452; border:1px solid #443d82; color:#dcd6f7; border-radius:4px;" />
+      </div>
+      <div style="margin-bottom:10px;">
+        <label style="display:block; font-size:12px; color:#b6b0d8; margin-bottom:4px;">Map ID (url-friendly)</label>
+        <input type="text" id="new-map-id" placeholder="e.g. my-custom-map" style="width:100%; padding:6px; background:#2a2452; border:1px solid #443d82; color:#dcd6f7; border-radius:4px;" />
+      </div>
+      <div style="margin-bottom:10px;">
+        <label style="display:block; font-size:12px; color:#b6b0d8; margin-bottom:4px;">Base Map Model (.glb) — optional</label>
+        <input type="file" id="new-map-model" accept=".glb" style="width:100%; padding:6px; background:#2a2452; border:1px solid #443d82; color:#dcd6f7; border-radius:4px;" />
+        <div style="font-size:10px; color:#6a649d; margin-top:4px;">Upload a .glb file for the base map layout. Served from a blob URL for this session.</div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label style="display:block; font-size:12px; color:#b6b0d8; margin-bottom:4px;">Background Music</label>
+        <select id="new-map-music" style="width:100%; padding:6px; background:#2a2452; border:1px solid #443d82; color:#dcd6f7; border-radius:4px;">
+          <option value="">(none)</option>
+        </select>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label style="display:block; font-size:12px; color:#b6b0d8; margin-bottom:4px;">Map Size</label>
+        <div style="display:flex; gap:10px;">
+          <div style="flex:1;">
+            <label style="font-size:11px; color:#8a84ad; display:block; margin-bottom:2px;">Width</label>
+            <input type="number" id="new-map-width" value="64" min="16" max="256" style="width:100%; padding:4px; background:#2a2452; border:1px solid #443d82; color:#dcd6f7; border-radius:3px;" />
+          </div>
+          <div style="flex:1;">
+            <label style="font-size:11px; color:#8a84ad; display:block; margin-bottom:2px;">Height</label>
+            <input type="number" id="new-map-height" value="64" min="16" max="256" style="width:100%; padding:4px; background:#2a2452; border:1px solid #443d82; color:#dcd6f7; border-radius:3px;" />
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; margin-top:16px;">
+        <button id="btn-create-map" class="primary" style="flex:1;">Create Map</button>
+        <button id="btn-cancel-new-map" style="flex:1;">Cancel</button>
+      </div>
+    </div>
 
     <!-- Add Object Modal -->
     <div id="add-object-modal" style="display:none; position:fixed; top:8px; left:8px; right:8px; bottom:8px; z-index:1000; background:#1e1838; border:1px solid #443d82; border-radius:8px; padding:12px; color:#dcd6f7;">
