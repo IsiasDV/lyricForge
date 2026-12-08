@@ -338,12 +338,13 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     return new Promise((resolve, reject) => loader.load(url, resolve, undefined, reject));
   }
 
-  function loadObjectModel(obj, modelUrl, group) {
+  function loadObjectModel(obj, modelUrl, group, mapScale) {
     // Group is already at the object's world position (set by addObject).
-    // Models are rendered at their authored scale — mapScale only affects
-    // placeholder geometry sizes, not GLB models or object positions.
+    // GLB models (map models and object models) are scaled by mapScale so
+    // they match the object positions which are also in mapScale space.
     loadGltf(modelUrl).then((gltf) => {
       const model = gltf.scene;
+      model.scale.setScalar(mapScale);
       // Model sits at local origin; group is already at world position.
       // Map models stay at their authored origin (no obj.at). Other objects
       // sit with their bottom at the group's world position.
@@ -379,22 +380,22 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     // their position in different fields:
     //   box    -> center of min/max bounding box
     //   others -> obj.at array
-    // Object positions are in the map model's authored space — mapScale only
-    // affects placeholder geometry sizes, not positions or GLB model scale.
+    // Object positions are multiplied by mapScale so they align with the
+    // scaled map model and each other in world space.
     let worldX = 0, worldY = 0, worldZ = 0;
     if (kind === 'box') {
-      worldX = ((obj.min?.[0] ?? 0) + (obj.max?.[0] ?? 0)) / 2;
-      worldY = ((obj.min?.[1] ?? 0) + (obj.max?.[1] ?? 0)) / 2;
-      worldZ = ((obj.min?.[2] ?? 0) + (obj.max?.[2] ?? 0)) / 2;
+      worldX = (((obj.min?.[0] ?? 0) + (obj.max?.[0] ?? 0)) / 2) * s;
+      worldY = (((obj.min?.[1] ?? 0) + (obj.max?.[1] ?? 0)) / 2) * s;
+      worldZ = (((obj.min?.[2] ?? 0) + (obj.max?.[2] ?? 0)) / 2) * s;
     } else if (Array.isArray(obj.at)) {
-      worldX = obj.at[0];
-      worldY = obj.at[1];
-      worldZ = obj.at[2];
+      worldX = obj.at[0] * s;
+      worldY = obj.at[1] * s;
+      worldZ = obj.at[2] * s;
     }
     group.position.set(worldX, worldY, worldZ);
 
     if (modelUrl) {
-      loadObjectModel(obj, modelUrl, group);
+      loadObjectModel(obj, modelUrl, group, s);
     } else if (kind === 'box') {
       let boxColor = 0x888888; // neutral for map-models / unknown
       if (obj.kind === 'barrier') boxColor = 0x3a86ff;   // blue barriers
