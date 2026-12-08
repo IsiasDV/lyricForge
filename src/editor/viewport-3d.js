@@ -236,12 +236,37 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
 
   canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  // Keyboard shortcuts (active while the 3D viewport is on screen).
-  // WASD = horizontal movement (A/D strafe, W/S forward/back), Q/E = vertical.
+  // Keyboard shortcuts — only active when the viewport canvas has been clicked.
+  // Clicking anywhere outside the canvas deactivates them so you can type in
+  // inputs, modals, and other UI without triggering camera/transform actions.
   const keys = Object.create(null);
   let cameraSpeed = 60; // world units per second (adjustable via setSpeed)
+  let viewportActive = false;
+
+  function setViewportActive(active) {
+    viewportActive = active;
+    if (!active) {
+      // Clear all held keys when deactivating so movement stops.
+      for (const k of Object.keys(keys)) keys[k] = false;
+    }
+  }
+
+  // Activate when the canvas itself is clicked.
+  canvasEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setViewportActive(true);
+    canvasEl.focus();
+  });
+
+  // Deactivate when clicking anywhere outside the canvas.
+  window.addEventListener('click', (e) => {
+    if (e.target !== canvasEl && !canvasEl.contains(e.target)) {
+      setViewportActive(false);
+    }
+  });
 
   window.addEventListener('keydown', (e) => {
+    if (!viewportActive) return;
     if (canvasEl.style.display === 'none') return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (k === 'w' || k === 'a' || k === 's' || k === 'd' || k === 'q' || k === 'e') {
@@ -263,6 +288,7 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
   });
 
   window.addEventListener('keyup', (e) => {
+    if (!viewportActive) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (k in keys) keys[k] = false;
   });
