@@ -268,6 +268,11 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
   window.addEventListener('keydown', (e) => {
     if (!viewportActive) return;
     if (canvasEl.style.display === 'none') return;
+    // Never intercept keys when the user is typing in an input/select/textarea
+    // (or any focusable editable element) so they can type freely.
+    const active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'SELECT' ||
+        active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (k === 'w' || k === 'a' || k === 's' || k === 'd' || k === 'q' || k === 'e') {
       keys[k] = true;
