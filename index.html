@@ -1002,6 +1002,13 @@ import { OBJECT_KINDS } from './src/editor/objects.js';
         case 'rapid-fire-shop':
           preset.cost = 350;
           break;
+        case 'gun-spawn':
+          preset.at = [0, 0.5, 0];
+          break;
+        case 'ammo-spawn':
+          preset.model = 'assets/general/Bullet.glb';
+          preset.at = [0, 0.5, 0];
+          break;
         case 'map-model':
           preset.model = null;
           preset.scale = 1;
@@ -1016,12 +1023,34 @@ import { OBJECT_KINDS } from './src/editor/objects.js';
         case 'no-collide':
           preset.name = 'Cube.001';
           break;
+        case 'spawn':
+          preset.at = [0, 0.5, 0];
+          break;
+        case 'behgernog':
+          preset.at = [0, 0, 0];
+          break;
       }
       return preset;
     }
 
     function getObjectPresets() {
       return OBJECT_KINDS.map(createObjectPreset).sort((a, b) => (a.kind || '').localeCompare(b.kind || ''));
+    }
+
+    // Prompt the user to upload a .glb file and return the File, or null if cancelled.
+    async function promptUploadGlb() {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.glb';
+      input.style.display = 'none';
+      document.body.appendChild(input);
+      const file = await new Promise((resolve) => {
+        input.onchange = () => resolve(input.files?.[0] ?? null);
+        input.oncancel = () => resolve(null);
+        input.click();
+      });
+      document.body.removeChild(input);
+      return file;
     }
 
     function refreshObjectList() {
@@ -1039,13 +1068,22 @@ import { OBJECT_KINDS } from './src/editor/objects.js';
         row.style.cursor = 'pointer';
         row.style.padding = '4px 8px';
         row.style.borderBottom = '1px solid #332a5c';
-        row.addEventListener('click', () => {
+        row.addEventListener('click', async () => {
           const sel = document.getElementById('game-map-select');
           const gmap = gameMapById(sel.value);
           const vp = window.viewport3d;
           if (!vp) return;
           const mapScale = gmap ? gmap.scale ?? 1 : 1;
-          // Add the preset at origin; user can reposition via gizmo or properties panel.
+
+          // If adding a map-model, prompt for a .glb upload first.
+          if (p.kind === 'map-model') {
+            const file = await promptUploadGlb();
+            if (!file) return; // user cancelled
+            const modelUrl = URL.createObjectURL(file);
+            p.model = modelUrl;
+            p.scale = mapScale;
+          }
+
           const g = vp.addObject(p, mapScale);
           if (g) {
             const objIndexMap = new Map();
@@ -1053,7 +1091,6 @@ import { OBJECT_KINDS } from './src/editor/objects.js';
               const obj = vp.placedData[i];
               objIndexMap.set(objSig(obj), i);
             }
-            // Rebuild hierarchy for the currently selected map
             const curGmap = gmap || { id: 'custom', name: 'Custom Map', model: null, scale: mapScale };
             window.buildHierarchy(curGmap, objIndexMap);
             addModal.style.display = 'none';

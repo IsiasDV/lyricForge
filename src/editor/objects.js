@@ -5,6 +5,8 @@
 export const OBJECT_KINDS = Object.freeze([
   'map-model',
   'spawn',
+  'gun-spawn',
+  'ammo-spawn',
   'barrier',
   'enemy-area',
   'enemy-area-open',
@@ -19,6 +21,8 @@ export const OBJECT_KINDS = Object.freeze([
   'behgernog',
   'lyric-machine',
   'shop',
+  'impact-shotgun-shop',
+  'rapid-fire-shop',
   'lava',
   'pillar',
   'no-collide',
