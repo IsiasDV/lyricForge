@@ -963,42 +963,75 @@
     </div>
 
   <script type="module">
-import { GAME_MAPS, gameMapById } from './src/editor/game-maps.js';
-import { collectMapObjects } from './src/editor/objects.js';
+import { gameMapById } from './src/editor/game-maps.js';
+import { OBJECT_KINDS } from './src/editor/objects.js';
 
-  // ---- Add Object modal: list every unique object across all built-in maps ----
+  // ---- Add Object modal: always-ready presets for every object kind ----
     const btnAddObject = document.getElementById('btn-add-object');
     const addModal = document.getElementById('add-object-modal');
     const addList = document.getElementById('add-object-list');
     const addSearch = document.getElementById('add-object-search');
     const addClose = document.getElementById('close-add-object');
 
-    function collectAllMapObjects() {
-      const all = [];
-      for (const gmap of GAME_MAPS) {
-        if (!gmap || !gmap.gameDef) continue;
-        const objs = collectMapObjects(gmap.gameDef);
-        for (const o of objs) {
-          all.push(Object.assign({}, o, { _mapName: gmap.name }));
-        }
+    // Sensible default properties for each object kind preset.
+    function createObjectPreset(kind) {
+      const preset = { kind, at: [0, 0, 0] };
+      switch (kind) {
+        case 'barrier':
+        case 'enemy-area':
+        case 'enemy-area-open':
+        case 'enemy-stage':
+          preset.min = [-2, -1, -2];
+          preset.max = [2, 3, 2];
+          if (kind === 'barrier') preset.cost = 250;
+          break;
+        case 'teleporter':
+          preset.to = [0, 0, 10];
+          break;
+        case 'broken-teleporter':
+          preset.label = 'Teleporter';
+          break;
+        case 'color-machine':
+        case 'powerup-machine':
+        case 'perk-machine':
+        case 'lyric-machine':
+          preset.cost = 350;
+          break;
+        case 'shop':
+        case 'impact-shotgun-shop':
+        case 'rapid-fire-shop':
+          preset.cost = 350;
+          break;
+        case 'map-model':
+          preset.model = null;
+          preset.scale = 1;
+          break;
+        case 'lava':
+          preset.mesh = 'Plane.004';
+          break;
+        case 'pillar':
+          preset.pillarIndex = 0;
+          preset.pillarCount = 1;
+          break;
+        case 'no-collide':
+          preset.name = 'Cube.001';
+          break;
       }
-      const seen = new Map();
-      for (const o of all) {
-        const sig = JSON.stringify({ kind: o.kind, at: o.at, min: o.min, max: o.max, model: o.model });
-        if (!seen.has(sig)) seen.set(sig, o);
-      }
-      return Array.from(seen.values()).sort((a, b) => (a.kind || '').localeCompare(b.kind || ''));
+      return preset;
+    }
+
+    function getObjectPresets() {
+      return OBJECT_KINDS.map(createObjectPreset).sort((a, b) => (a.kind || '').localeCompare(b.kind || ''));
     }
 
     function refreshObjectList() {
       const q = (addSearch.value || '').toLowerCase();
       addList.innerHTML = '';
-      const objs = collectAllMapObjects();
-      for (const o of objs) {
-        const name = o._mapName || 'unknown';
-        let label = o.kind;
-        if (o.at) label += ' @[' + o.at.join(', ') + ']';
-        label += ' [' + name + ']';
+      const presets = getObjectPresets();
+      for (const p of presets) {
+        let label = p.kind;
+        if (p.cost !== undefined) label += ` (cost: ${p.cost})`;
+        if (p.label) label += ` "${p.label}"`;
         if (label.toLowerCase().indexOf(q) < 0) continue;
         const row = document.createElement('div');
         row.className = 'hierarchy-item';
@@ -1010,20 +1043,19 @@ import { collectMapObjects } from './src/editor/objects.js';
           const sel = document.getElementById('game-map-select');
           const gmap = gameMapById(sel.value);
           const vp = window.viewport3d;
-          if (!vp || !gmap) return;
-          // Add the object at its real map coordinates so the transform
-          // gizmo is created around the object's actual origin instead of
-          // the world origin.
-          const g = vp.addObject(o, gmap.scale || 1);
+          if (!vp) return;
+          const mapScale = gmap ? gmap.scale ?? 1 : 1;
+          // Add the preset at origin; user can reposition via gizmo or properties panel.
+          const g = vp.addObject(p, mapScale);
           if (g) {
-            // Build objIndexMap (signature-keyed) for all placed objects so
-            // hierarchy buttons get correct indices across module boundaries.
             const objIndexMap = new Map();
             for (let i = 0; i < vp.placed.length; i++) {
               const obj = vp.placedData[i];
               objIndexMap.set(objSig(obj), i);
             }
-            window.buildHierarchy(gmap, objIndexMap);
+            // Rebuild hierarchy for the currently selected map
+            const curGmap = gmap || { id: 'custom', name: 'Custom Map', model: null, scale: mapScale };
+            window.buildHierarchy(curGmap, objIndexMap);
             addModal.style.display = 'none';
           }
         });
