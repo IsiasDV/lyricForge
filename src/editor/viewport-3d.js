@@ -41,6 +41,7 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
   // ---- camera / orbit state ----
   let isOrbiting = false, isPanning = false;
   let lastX = 0, lastY = 0;
+  let currentMapScale = 1;
   const target = new THREE.Vector3(0, 0, 0);
   const spherical = new THREE.Spherical();
   spherical.setFromVector3(camera.position.clone().sub(target));
@@ -369,6 +370,7 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
   }
 
   function addObject(obj, mapScale = 1) {
+    currentMapScale = mapScale;
     const modelUrl = getObjectModel(obj);
     const kind = objectMeshKind(obj);
     if (!modelUrl && !kind) return null; // no-collide / unknown: nothing to draw
@@ -666,6 +668,35 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     updateTransformGizmo();
   }
 
+  function updateSelectedPosition(x, y, z) {
+    if (selectedIndex < 0) return;
+    const group = placed[selectedIndex];
+    group.position.set(x, y, z);
+    // Write back to placedData so the object's raw at[] stays in sync.
+    const data = placedData[selectedIndex];
+    if (data) {
+      if (Array.isArray(data.at)) {
+        data.at[0] = x / currentMapScale;
+        data.at[1] = y / currentMapScale;
+        data.at[2] = z / currentMapScale;
+      }
+    }
+    updateTransformGizmo();
+  }
+
+  function removeSelected() {
+    if (selectedIndex < 0) return;
+    const group = placed[selectedIndex];
+    scene.remove(group);
+    group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    placed.splice(selectedIndex, 1);
+    placedData.splice(selectedIndex, 1);
+    selectedIndex = -1;
+    removeSelectionHelper();
+    removeTransformGizmo();
+    onSelectionChangeCb?.(-1);
+  }
+
   function resize(width, height) {
     renderer.setSize(width, height);
     camera.aspect = width / height;
@@ -686,5 +717,5 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
   function getGridVisible() { return grid && grid.visible; }
   function setFloorVisible(v) { if (!ground) return ground.visible; ground.visible = !!v; return ground.visible; }
   function getFloorVisible() { return ground && ground.visible; }
-  return { scene, camera, renderer, resize, render, dispose, addObject, clearObjects, resetView, frameAll, zoomBy, setSpeed, getSpeed, setNearClip, getNearClip, setFarClip, getFarClip, moveCamera, placed, placedData, start, stop, grid, axes, receiver, loader, setGridVisible, getGridVisible, setFloorVisible, getFloorVisible, select, deselect, getSelectedObject, getSelectedData, getSelectedIndex, setTransformMode, translateSelected, rotateSelected, scaleSelected, pickObject };
+  return { scene, camera, renderer, resize, render, dispose, addObject, clearObjects, resetView, frameAll, zoomBy, setSpeed, getSpeed, setNearClip, getNearClip, setFarClip, getFarClip, moveCamera, placed, placedData, start, stop, grid, axes, receiver, loader, setGridVisible, getGridVisible, setFloorVisible, getFloorVisible, select, deselect, getSelectedObject, getSelectedData, getSelectedIndex, setTransformMode, translateSelected, rotateSelected, scaleSelected, pickObject, updateSelectedPosition, removeSelected, getMapScale: () => currentMapScale };
 }
