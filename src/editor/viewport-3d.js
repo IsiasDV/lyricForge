@@ -345,10 +345,13 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
       const model = gltf.scene;
       model.scale.setScalar(scale);
       // Model sits at local origin; group is already at world position.
-      // Adjust vertical so model sits on ground (bottom at y=0 locally).
-      model.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(model);
-      model.position.set(0, -box.min.y, 0);
+      // Map models stay at their authored origin (no obj.at). Other objects
+      // sit with their bottom at the group's world position.
+      if (Array.isArray(obj.at)) {
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model);
+        model.position.set(0, -box.min.y, 0);
+      }
       group.add(model);
       frameAll();
     }).catch((e) => {
