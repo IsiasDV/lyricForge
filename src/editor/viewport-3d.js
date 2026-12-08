@@ -338,12 +338,11 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     return new Promise((resolve, reject) => loader.load(url, resolve, undefined, reject));
   }
 
-  function loadObjectModel(obj, modelUrl, group) {
-    const scale = obj.scale ?? 1;
+  function loadObjectModel(obj, modelUrl, group, mapScale) {
     // Group is already at the object's world position (set by addObject).
     loadGltf(modelUrl).then((gltf) => {
       const model = gltf.scene;
-      model.scale.setScalar(scale);
+      model.scale.setScalar(mapScale);
       // Model sits at local origin; group is already at world position.
       // Map models stay at their authored origin (no obj.at). Other objects
       // sit with their bottom at the group's world position.
@@ -392,7 +391,7 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
     group.position.set(worldX, worldY, worldZ);
 
     if (modelUrl) {
-      loadObjectModel(obj, modelUrl, group);
+      loadObjectModel(obj, modelUrl, group, s);
     } else if (kind === 'box') {
       let boxColor = 0x888888; // neutral for map-models / unknown
       if (obj.kind === 'barrier') boxColor = 0x3a86ff;   // blue barriers
