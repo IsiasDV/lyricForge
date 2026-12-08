@@ -395,7 +395,7 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
       if (obj.kind === 'barrier') boxColor = 0x3a86ff;   // blue barriers
       if (obj.kind === 'enemy-area' || obj.kind === 'enemy-area-open') boxColor = 0xff6a3a; // orange enemy areas
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: boxColor, roughness: 0.8, metalness: 0.4, transparent: true, opacity: 0.4 }));
-      mesh.scale.set((obj.max?.[0] ?? 1) - (obj.min?.[0] ?? 0), (obj.max?.[1] ?? 1) - (obj.min?.[1] ?? 0), (obj.max?.[2] ?? 1) - (obj.min?.[2] ?? 0));
+      mesh.scale.set(((obj.max?.[0] ?? 1) - (obj.min?.[0] ?? 0)) * s, ((obj.max?.[1] ?? 1) - (obj.min?.[1] ?? 0)) * s, ((obj.max?.[2] ?? 1) - (obj.min?.[2] ?? 0)) * s);
       // Mesh at local origin; group carries the world position.
       group.add(mesh);
     } else if (kind === 'sphere') {
@@ -413,10 +413,10 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
       // Mesh at local origin; group already positions the cylinder in world.
       group.add(mesh);
     } else if (kind === 'machine') {
-      const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 1.0), new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.6, metalness: 0.5, transparent: true, opacity: 0.4 }));
-      body.position.y = 0.8;
-      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.25), new THREE.MeshStandardMaterial({ color: 0xc84cff, roughness: 0.4, metalness: 0.3, transparent: true, opacity: 0.4 }));
-      orb.position.y = 1.5;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.4 * s, 1.6 * s, 1.0 * s), new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.6, metalness: 0.5, transparent: true, opacity: 0.4 }));
+      body.position.y = 0.8 * s;
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.25 * s), new THREE.MeshStandardMaterial({ color: 0xc84cff, roughness: 0.4, metalness: 0.3, transparent: true, opacity: 0.4 }));
+      orb.position.y = 1.5 * s;
       group.add(body, orb);
     } else if (kind === 'gun-spawn') {
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.3 * s, 16, 12), new THREE.MeshStandardMaterial({ color: 0xffd700, roughness: 0.4, metalness: 0.3, transparent: true, opacity: 0.5 }));
@@ -427,10 +427,10 @@ export function createEditorViewport3D(canvasEl, deps = {}) {
       // Mesh at local origin; group already positions the ammo-spawn in world.
       group.add(mesh);
     } else {
-      const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 1.0), new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.6, metalness: 0.5, transparent: true, opacity: 0.4 }));
-      body.position.y = 0.8;
-      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.25), new THREE.MeshStandardMaterial({ color: 0xc84cff, roughness: 0.4, metalness: 0.3, transparent: true, opacity: 0.4 }));
-      orb.position.y = 1.5;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.4 * s, 1.6 * s, 1.0 * s), new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.6, metalness: 0.5, transparent: true, opacity: 0.4 }));
+      body.position.y = 0.8 * s;
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.25 * s), new THREE.MeshStandardMaterial({ color: 0xc84cff, roughness: 0.4, metalness: 0.3, transparent: true, opacity: 0.4 }));
+      orb.position.y = 1.5 * s;
       group.add(body, orb);
     }
     scene.add(group);
