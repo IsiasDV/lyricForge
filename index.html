@@ -601,7 +601,7 @@
     // Collect unique music tracks from all built-in maps for the dropdown.
     function collectAvailableMusic() {
       const music = new Set();
-      for (const gmap of gameMaps) {
+      for (const gmap of gameMaps()) {
         if (!gmap || !gmap.gameDef) continue;
         const assets = gmap.gameDef.assets;
         if (assets && Array.isArray(assets.music)) {
