@@ -490,26 +490,34 @@
       document.getElementById('status-zoom').textContent = view.camera.zoom.toFixed(2) + '×';
     }
 
-    function buildHierarchy(gmap, objIndexMap) {
+    function buildHierarchy(gmap) {
       const hierarchy = document.getElementById('hierarchy');
       const mapObjs = collectMapObjects(gmap);
       // Also include objects dynamically added via the Add Object modal
       // (they live in viewport3d.placedData but not in the map definition).
       const placedObjs = viewport3d ? viewport3d.placedData : [];
-      const sigSet = new Set();
+      // Signatures of map definition objects — used to skip placed objects
+      // that exactly replace a map-defined object (avoid duplicate rows).
+      const mapSigSet = new Set();
       for (const o of mapObjs) {
-        sigSet.add(objSig(o));
+        mapSigSet.add(objSig(o));
       }
-      const allObjs = [...mapObjs];
-      for (const o of placedObjs) {
-        const s = objSig(o);
-        if (!sigSet.has(s)) {
-          allObjs.push(o);
-          sigSet.add(s);
-        }
+      // Build entries: { obj, placedIndex }. Map objects have placedIndex=undefined;
+      // placed objects carry their index into placedData so they can be selected.
+      const entries = [];
+      for (const o of mapObjs) {
+        entries.push({ obj: o, placedIndex: undefined });
+      }
+      // Add every placed object. Skip only those that exactly match a map object
+      // signature. Multiple placed objects of the same kind/position each get
+      // their own row — they are never deduped against each other.
+      for (let i = 0; i < placedObjs.length; i++) {
+        const o = placedObjs[i];
+        if (mapSigSet.has(objSig(o))) continue;
+        entries.push({ obj: o, placedIndex: i });
       }
       // Group by kind
-      const kinds = [...new Set(allObjs.map(o => o.kind))].sort();
+      const kinds = [...new Set(entries.map(e => e.obj.kind))].sort();
       hierarchy.innerHTML = '';
       const modelName = gmap?.model ? gmap.model : '(none)';
       const modelBtn = document.createElement('button');
@@ -518,26 +526,38 @@
       modelBtn.innerHTML = '<strong>Map Model:</strong> ' + modelName;
       hierarchy.appendChild(modelBtn);
       for (const kind of kinds) {
-        const kindObjs = allObjs.filter(o => o.kind === kind);
-        if (!kindObjs.length) continue;
+        const kindEntries = entries.filter(e => e.obj.kind === kind);
+        if (!kindEntries.length) continue;
         const wrapper = document.createElement('div');
         wrapper.className = 'type-wrapper expanded';
         const header = document.createElement('div');
         header.className = 'type-header';
-        header.textContent = kind + ' (' + kindObjs.length + ')';
+        header.textContent = kind + ' (' + kindEntries.length + ')';
         wrapper.appendChild(header);
-        for (const o of kindObjs) {
+        // Track running instance number for placed objects of this kind
+        let placedIdx = 0;
+        for (const entry of kindEntries) {
+          const o = entry.obj;
+          const placedIndex = entry.placedIndex;
           const atStr = Array.isArray(o.at) ? ' @ [' + o.at.join(', ') + ']' : '';
           const modelUrl = getObjectModel(o);
           const modelLabel = modelUrl ? modelUrl.split('/').pop() : '';
-          const idx = objIndexMap ? objIndexMap.get(objSig(o)) : undefined;
-          const label = kind + atStr + (modelLabel ? ' (' + modelLabel + ')' : '');
+          // Add instance number when there are multiple placed objects of this kind
+          let instanceSuffix = '';
+          if (placedIndex !== undefined) {
+            placedIdx++;
+            const totalPlacedOfKind = kindEntries.filter(e => e.placedIndex !== undefined).length;
+            if (totalPlacedOfKind > 1) {
+              instanceSuffix = ' #' + placedIdx;
+            }
+          }
+          const label = kind + atStr + instanceSuffix + (modelLabel ? ' (' + modelLabel + ')' : '');
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'hierarchy-item';
           btn.textContent = label;
-          if (idx !== undefined) {
-            btn.setAttribute('data-placed-index', idx);
+          if (placedIndex !== undefined) {
+            btn.setAttribute('data-placed-index', placedIndex);
           }
           wrapper.appendChild(btn);
         }
@@ -767,13 +787,11 @@
       viewport3d.clearObjects();
       // Map each successfully-placed object to its placed-array index so the
       // hierarchy panel can select the right object.
-      const objIndexMap = new Map();
       for (const o of objs) {
         const g = viewport3d.addObject(o, gmap.scale ?? 1);
-        if (g) objIndexMap.set(objSig(o), viewport3d.placed.length - 1);
       }
       document.getElementById('status-zoom').textContent = '3D preview: ' + (viewport3d.placed ? viewport3d.placed.length : 0) + ' obj';
-      buildHierarchy(gmap, objIndexMap);
+      buildHierarchy(gmap);
     });
 
     document.getElementById('camera-speed').addEventListener('input', () => {
@@ -1086,13 +1104,8 @@ import { OBJECT_KINDS } from './src/editor/objects.js';
 
           const g = vp.addObject(p, mapScale);
           if (g) {
-            const objIndexMap = new Map();
-            for (let i = 0; i < vp.placed.length; i++) {
-              const obj = vp.placedData[i];
-              objIndexMap.set(objSig(obj), i);
-            }
             const curGmap = gmap || { id: 'custom', name: 'Custom Map', model: null, scale: mapScale };
-            window.buildHierarchy(curGmap, objIndexMap);
+            window.buildHierarchy(curGmap);
             addModal.style.display = 'none';
           }
         });
